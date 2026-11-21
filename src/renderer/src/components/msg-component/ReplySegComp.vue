@@ -51,7 +51,7 @@ function scrollToReplyMsg() {
 			() => msgPrevTooltip(replyMsg ? [replyMsg] : $t('加载消息失败'))
 		"
 		class="msg-reply"
-		@click="scrollToReplyMsg()"
+		@click.stop="scrollToReplyMsg()"
 		:class="{ 'msg-inline': seg.inline }"
 	>
 		<font-awesome-icon :icon="['fas', 'reply']" />

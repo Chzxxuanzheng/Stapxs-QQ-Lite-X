@@ -11,8 +11,7 @@ import { Member } from '@renderer/function/model/user'
 import useRuntimeData from '@renderer/state/runtimeData'
 import {
 	AdapterName,
-	EssenceData,
-	EssenceSeg,
+	ImportantMsgData,
 	FilesData,
 	FileSegData,
 	ForwardNodeData,
@@ -201,34 +200,36 @@ export default class NapCapOneBot extends OneBotAdapter {
 		return out
 	}
 	@api
-	async getGroupEssence(group: GroupSession): Promise<EssenceData[]> {
+	async getImportantMsg(group: GroupSession): Promise<ImportantMsgData[]> {
 		const data: NcObGetEssenceMsgList = await this.connector.send(
 			'get_essence_msg_list',
 			{ group_id: group.id },
 		)
 
-		const out: Promise<EssenceData>[] = []
+		const out: Promise<ImportantMsgData | undefined>[] = []
 		for (const item of data.data) {
 			out.push(
-				(async () => ({
-					sender: this.buildUnknownUser(
-						item.sender_id,
-						item.sender_nick,
-					),
-					sender_time: item.operator_time,
-					operator: this.buildUnknownUser(
-						item.operator_id,
-						item.operator_nick,
-					),
-					operator_time: item.operator_time,
-					content: (await this.parseSeg(
-						item.content,
-					)) as EssenceSeg[],
-				}))(),
+				(async () => {
+					const msg = await this.getMsg(
+						group,
+						String(item.message_id),
+					)
+					if (!msg) return undefined
+					return {
+						operator: this.buildUnknownUser(
+							item.operator_id,
+							item.operator_nick,
+						),
+						operator_time: item.operator_time,
+						msg: msg,
+					}
+				})(),
 			)
 		}
 
-		return await Promise.all(out)
+		return (await Promise.all(out)).filter(
+			(item): item is ImportantMsgData => !!item,
+		)
 	}
 	@api
 	async getCustomFace(): Promise<string[] | undefined> {

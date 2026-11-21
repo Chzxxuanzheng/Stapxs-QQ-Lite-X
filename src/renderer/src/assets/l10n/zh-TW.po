@@ -408,7 +408,7 @@ msgstr "沒有網際網路連線"
 msgid "加载图片失败"
 msgstr "圖片載入失敗"
 
-msgid "精华消息"
+msgid "重要消息"
 msgstr "精華訊息"
 
 msgid "消息"

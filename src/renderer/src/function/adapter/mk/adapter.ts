@@ -13,8 +13,7 @@ import {
 	AtSegData,
 	BanEventData,
 	BanLiftEventData,
-	EssenceData,
-	EssenceSeg,
+	ImportantMsgData,
 	EventData,
 	FaceSegData,
 	FilesData,
@@ -421,12 +420,12 @@ export class MilkyAdapter implements AdapterInterface {
 		)
 	}
 	/**
-	 * 获取群精华消息
+	 * 获取群重要消息
 	 * @param group
 	 * @todo TODO:加分页
 	 */
 	@api
-	async getGroupEssence(group: GroupSession): Promise<EssenceData[]> {
+	async getImportantMsg(group: GroupSession): Promise<ImportantMsgData[]> {
 		const messages: GroupEssenceMessage[] = []
 		for (let id = 0; true; id++) {
 			const data = await this.callApi('GetGroupEssenceMessages', {
@@ -438,18 +437,48 @@ export class MilkyAdapter implements AdapterInterface {
 			if (data.is_end) break
 		}
 
-		const buildEssenceSeg = async (item: GroupEssenceMessage) => ({
-			sender: this.buildUnknownUser(item.sender_id, item.sender_name),
-			sender_time: item.message_time,
-			operator: this.buildUnknownUser(
-				item.operator_id,
-				item.operator_name,
-			),
-			operator_time: item.operation_time,
-			content: (await this.parseSeg(item.segments)) as EssenceSeg[],
-		})
+		const buildEssenceSeg = async (item: GroupEssenceMessage) =>
+			({
+				operator: this.buildUnknownUser(
+					item.operator_id,
+					item.operator_name,
+				),
+				operator_time: item.operation_time,
+				msg: await this.parseMsg({
+					message_scene: 'group',
+					sender_id: item.sender_id,
+					peer_id: +group.id,
+					message_seq: item.message_seq,
+					time: item.message_time,
+					segments: item.segments,
+					group: {
+						group_id: +group.id,
+						group_name: group.name.toString(),
+						member_count: group.memberList.length,
+						max_member_count: 3000,
+						remark: '',
+						created_time: 0,
+						description: '',
+						question: '',
+						announcement: '',
+					},
+					group_member: {
+						user_id: item.sender_id,
+						nickname: item.sender_name,
+						sex: 'unknown',
+						group_id: +group.id,
+						card: '',
+						title: '',
+						level: 0,
+						role: 'member',
+						join_time: 0,
+						last_sent_time: 0,
+						shut_up_end_time: 0,
+					},
+				}),
+			}) as ImportantMsgData
 
-		const out: Promise<EssenceData>[] = []
+		const out: Promise<ImportantMsgData>[] = []
 		for (const item of messages) {
 			out.push(buildEssenceSeg(item))
 		}

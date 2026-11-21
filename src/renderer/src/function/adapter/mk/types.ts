@@ -794,7 +794,7 @@ export const IncomingMessageSchema: z.ZodType<IncomingMessage> =
 		IncomingTempMessageSchema,
 	])
 
-/** 群精华消息（递归结构，类型先行、schema 受类型约束） */
+/** 群重要消息（递归结构，类型先行、schema 受类型约束） */
 export interface GroupEssenceMessage {
 	group_id: number
 	message_seq: number
@@ -807,7 +807,7 @@ export interface GroupEssenceMessage {
 	segments: IncomingSegment[]
 }
 
-/** 群精华消息 schema */
+/** 群重要消息 schema */
 export const GroupEssenceMessageSchema: z.ZodType<GroupEssenceMessage> =
 	z.object({
 		group_id: z.number().int(),
@@ -1005,7 +1005,7 @@ export interface GroupAdminChangeEventDataV1 {
 	is_set: boolean
 }
 
-/** 群精华消息变更事件（v1.1 起新增 operator_id） */
+/** 群重要消息变更事件（v1.1 起新增 operator_id） */
 export const GroupEssenceMessageChangeEventDataSchema = z.object({
 	group_id: z.number().int(),
 	message_seq: z.number().int(),
@@ -1017,7 +1017,7 @@ export type GroupEssenceMessageChangeEventData = z.infer<
 	typeof GroupEssenceMessageChangeEventDataSchema
 >
 
-/** 群精华消息变更事件（1.0.x 旧形态） */
+/** 群重要消息变更事件（1.0.x 旧形态） */
 export interface GroupEssenceMessageChangeEventDataV1 {
 	group_id: number
 	message_seq: number
@@ -1841,7 +1841,7 @@ export const GetGroupEssenceMessagesInputSchema = z.object({
 	group_id: z.number().int(),
 	/** 页码索引，从 0 开始 */
 	page_index: z.number().int(),
-	/** 每页包含的精华消息数量 */
+	/** 每页包含的重要消息数量 */
 	page_size: z.number().int(),
 })
 export const GetGroupEssenceMessagesOutputSchema = z.object({
@@ -1858,7 +1858,7 @@ export type GetGroupEssenceMessagesOutput = z.output<
 export const SetGroupEssenceMessageInputSchema = z.object({
 	group_id: z.number().int(),
 	message_seq: z.number().int(),
-	/** 是否设置为精华消息，false 表示取消，默认值 true */
+	/** 是否设置为重要消息，false 表示取消，默认值 true */
 	is_set: z.boolean().optional(),
 })
 export const SetGroupEssenceMessageOutputSchema = MilkyEmptySchema

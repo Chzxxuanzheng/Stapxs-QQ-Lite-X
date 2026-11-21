@@ -15,8 +15,7 @@ import {
 import { Member } from '@renderer/function/model/user'
 import {
 	AdapterName,
-	EssenceData,
-	EssenceSeg,
+	ImportantMsgData,
 	FaceSegData,
 	FilesData,
 	FileSegData,
@@ -187,7 +186,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 		return out
 	}
 	@api
-	async getGroupEssence(group: GroupSession): Promise<EssenceData[]> {
+	async getImportantMsg(group: GroupSession): Promise<ImportantMsgData[]> {
 		const data: LlbotObGetEssenceMsgList = await this.connector.send(
 			'get_essence_msg_list',
 			{
@@ -195,7 +194,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 			},
 		)
 
-		const out: Promise<EssenceData>[] = []
+		const out: Promise<ImportantMsgData | undefined>[] = []
 		for (const item of data.data) {
 			out.push(
 				(async () => {
@@ -203,25 +202,22 @@ export default class LLBTOneBot extends OneBotAdapter {
 						group,
 						String(item.message_id),
 					)
-					if (!msg) throw new Error('获取精华消息内容失败')
+					if (!msg) return undefined
 					return {
-						sender: this.buildUnknownUser(
-							item.sender_id,
-							item.sender_nick,
-						),
-						sender_time: item.operator_time,
 						operator: this.buildUnknownUser(
 							item.operator_id,
 							item.operator_nick,
 						),
 						operator_time: item.operator_time,
-						content: msg.message as EssenceSeg[],
+						msg: msg,
 					}
 				})(),
 			)
 		}
 
-		return await Promise.all(out)
+		return (await Promise.all(out)).filter(
+			(item): item is ImportantMsgData => !!item,
+		)
 	}
 
 	@api

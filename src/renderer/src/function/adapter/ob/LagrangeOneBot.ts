@@ -16,8 +16,7 @@ import type {
 	FriendData,
 	UserData,
 	GroupAnnouncementData,
-	EssenceData,
-	EssenceSeg,
+	ImportantMsgData,
 	MsgData,
 	FilesData,
 	SegData,
@@ -177,38 +176,40 @@ export default class LagrangeOneBot
 	}
 
 	/**
-	 * 获取群精华消息
+	 * 获取群重要消息
 	 * @param group
 	 */
 	@api
-	async getGroupEssence(group: GroupSession): Promise<EssenceData[]> {
+	async getImportantMsg(group: GroupSession): Promise<ImportantMsgData[]> {
 		const data: LgrObGetEssenceMsg = await this.connector.send(
 			'get_essence_msg_list',
 			{ group_id: group.id },
 		)
 
-		const out: Promise<EssenceData>[] = []
+		const out: Promise<ImportantMsgData | undefined>[] = []
 		for (const item of data.data) {
 			out.push(
-				(async () => ({
-					sender: this.buildUnknownUser(
-						item.sender_id,
-						item.sender_nick,
-					),
-					sender_time: item.sender_time,
-					operator: this.buildUnknownUser(
-						item.operator_id,
-						item.operator_nick,
-					),
-					operator_time: item.operator_time,
-					content: (await this.parseSeg(
-						item.content,
-					)) as EssenceSeg[],
-				}))(),
+				(async () => {
+					const msg = await this.getMsg(
+						group,
+						String(item.message_id),
+					)
+					if (!msg) return undefined
+					return {
+						operator: this.buildUnknownUser(
+							item.operator_id,
+							item.operator_nick,
+						),
+						operator_time: item.operator_time,
+						msg: msg,
+					}
+				})(),
 			)
 		}
 
-		return await Promise.all(out)
+		return (await Promise.all(out)).filter(
+			(item): item is ImportantMsgData => !!item,
+		)
 	}
 	@api
 	async getCustomFace(): Promise<string[] | undefined> {

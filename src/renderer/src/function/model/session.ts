@@ -23,11 +23,11 @@ import { Notify } from '@renderer/function/notify'
 import { queueWait } from '@renderer/function/utils/baseUtil'
 import { Ann } from '@renderer/function/model/ann'
 import { SessionBox } from '@renderer/function/model/box'
-import { Name } from '@renderer/function/model/data'
+import { Name, Time } from '@renderer/function/model/data'
 import { GroupFile, GroupFileFolder } from '@renderer/function/model/file'
 import { Img } from '@renderer/function/model/img'
 import { Message } from '@renderer/function/model/message'
-import { EssenceMsg, Msg } from '@renderer/function/model/msg'
+import { Msg } from '@renderer/function/model/msg'
 import { SystemNotice } from '@renderer/function/model/notice'
 import { ProxyUrl } from '@renderer/function/model/proxyUrl'
 import { Member, User } from '@renderer/function/model/user'
@@ -944,8 +944,8 @@ export class GroupSession extends Session {
 		this.anns.length = 0
 		this.filesLoaded = false
 		this.files.length = 0
-		this.essenceMsgLoaded = false
-		this.essenceMsgs.length = 0
+		this.importantMsgLoaded = false
+		this.importantMsgs.length = 0
 	}
 
 	static override getSessionById(id: string): GroupSession | undefined {
@@ -1133,65 +1133,78 @@ export class GroupSession extends Session {
 		this._filesLoaded.value = flag
 	}
 
-	private readonly _essenceMsgLoaded = shallowRef(false)
-	readonly essenceMsgs = shallowReactive<EssenceMsg[]>([])
-	private essenceMsgsLoadLocker = false
+	private readonly _importantMsgLoaded = shallowRef(false)
+	readonly importantMsgs = shallowReactive<
+		{ operator?: Member; operatorTime?: Time; msg: Msg }[]
+	>([])
+	private importantMsgsLoadLocker = false
 
 	/**
-	 * 获取群精华消息
+	 * 获取群重要消息
 	 * @param useCache 是否使用缓存
 	 * @returns
 	 */
-	async loadEssenceMsgs(useCache: boolean = true): Promise<void> {
-		if (useCache && this.essenceMsgLoaded) return
-		if (this.essenceMsgsLoadLocker) return
+	async loadImportantMsgs(useCache: boolean = true): Promise<void> {
+		if (useCache && this.importantMsgLoaded) return
+		if (this.importantMsgsLoadLocker) return
 
-		this.essenceMsgLoaded = false
-		this.essenceMsgsLoadLocker = true
+		this.importantMsgLoaded = false
+		this.importantMsgsLoadLocker = true
 
 		await this.activate()
 
 		const runtimeData = useRuntimeData()
-		if (!runtimeData.nowAdapter?.getGroupEssence) {
+		if (!runtimeData.nowAdapter?.getImportantMsg) {
 			popInfo.error(
 				app.config.globalProperties.$t(
-					'当前适配器不支持获取群精华消息',
+					'当前适配器不支持获取群重要消息',
 				),
 			)
-			this.essenceMsgLoaded = true
-			this.essenceMsgsLoadLocker = false
+			this.importantMsgLoaded = true
+			this.importantMsgsLoadLocker = false
 			return
 		}
 
-		const data = await runtimeData.nowAdapter.getGroupEssence(this)
+		const data = await runtimeData.nowAdapter.getImportantMsg(this)
 		if (!data) {
-			popInfo.error(app.config.globalProperties.$t('获取群精华消息失败'))
-			this.essenceMsgLoaded = true
-			this.essenceMsgsLoadLocker = false
+			popInfo.error(app.config.globalProperties.$t('获取群重要消息失败'))
+			this.importantMsgLoaded = true
+			this.importantMsgsLoadLocker = false
 			return
 		}
 
-		this.essenceMsgs.length = 0
-		this.essenceMsgs.push(...data.map((item) => new EssenceMsg(item, this)))
+		this.importantMsgs.length = 0
+		this.importantMsgs.push(
+			...data.map((item) => ({
+				msg: new Msg(item.msg),
+				operatorTime: item.operator_time
+					? new Time(item.operator_time)
+					: undefined,
+				operator: item.operator
+					? this.getUserFromData(item.operator)
+					: undefined,
+			})),
+		)
 
 		// 拼接图片
 		let tail: Img | undefined
-		for (const msg of this.essenceMsgs) {
+		for (const msgInfo of this.importantMsgs) {
+			const msg = msgInfo.msg
 			if (msg.imgList.length === 0) continue
 			tail?.concatNext(msg.imgList.at(0)!)
 			tail = msg.imgList.at(-1)
 		}
 
-		this.essenceMsgLoaded = true
-		this.essenceMsgsLoadLocker = false
+		this.importantMsgLoaded = true
+		this.importantMsgsLoadLocker = false
 	}
 
-	get essenceMsgLoaded(): boolean {
-		return this._essenceMsgLoaded.value
+	get importantMsgLoaded(): boolean {
+		return this._importantMsgLoaded.value
 	}
 
-	set essenceMsgLoaded(flag: boolean) {
-		this._essenceMsgLoaded.value = flag
+	set importantMsgLoaded(flag: boolean) {
+		this._importantMsgLoaded.value = flag
 	}
 }
 

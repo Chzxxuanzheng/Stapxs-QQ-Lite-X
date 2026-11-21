@@ -155,8 +155,8 @@ msgstr "和喵星通信失败了"
 msgid "合并消息层级过多，解析失败。"
 msgstr "太多喵喵了！解析失败。"
 
-msgid "精华消息"
-msgstr "精华喵喵"
+msgid "重要消息"
+msgstr "重要喵喵"
 
 msgid "消息"
 msgstr "喵喵"

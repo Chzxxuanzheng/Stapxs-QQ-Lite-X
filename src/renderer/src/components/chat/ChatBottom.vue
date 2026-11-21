@@ -18,14 +18,14 @@
 				@send-msg="sendMsg"
 			/>
 		</Transition>
-		<!-- 精华消息 -->
+		<!-- 重要消息 -->
 		<Transition v-if="session instanceof GroupSession" name="pan">
-			<EssenceMsgsPan
-				v-show="details === 'essence' && !focusHide"
+			<ImportantMsgsPan
+				v-show="details === 'important' && !focusHide"
 				:key="session.id"
 				class="chat-bottom-pan"
 				:session="session"
-				@close="switchDetail('essence')"
+				@close="switchDetail('important')"
 			/>
 		</Transition>
 		<!-- 定位点 -->
@@ -112,9 +112,9 @@
 				</div>
 				<div
 					v-if="session instanceof GroupSession"
-					:class="{ select: details === 'essence' }"
-					:title="$t('精华消息')"
-					@click="switchDetail('essence')"
+					:class="{ select: details === 'important' }"
+					:title="$t('重要消息')"
+					@click="switchDetail('important')"
 				>
 					<font-awesome-icon :icon="['fas', 'star']" />
 				</div>
@@ -223,7 +223,6 @@
 </template>
 
 <script setup lang="ts">
-import EssenceMsgsPan from '@renderer/components/EssenceMsgsPan.vue'
 import FacePan from '@renderer/components/FacePan.vue'
 
 import { User, Member } from '@renderer/function/model/user'
@@ -257,6 +256,7 @@ import { useUpdateFlag } from '@renderer/function/composable/useUpdateFlag'
 import { useFrame } from '@renderer/function/composable/useFrame'
 import { useResizeObserver } from '@renderer/function/composable/useResizeObserver'
 import UserName from '@root/src/renderer/src/components/UserName.vue'
+import ImportantMsgsPan from '@root/src/renderer/src/components/ImportantMsgsPan.vue'
 
 const viewer = useViewer()
 
@@ -276,7 +276,7 @@ const emit = defineEmits<{
 const atFindMode = shallowRef(false)
 const atFindList = shallowRef<Member[]>([])
 const atSelected = shallowRef<number>(0)
-const details = shallowRef<'face' | 'essence' | undefined>()
+const details = shallowRef<'face' | 'important' | undefined>()
 const onAtFind = shallowRef(false)
 const inputPanHeight = shallowRef(0)
 const updateFlag = useUpdateFlag()
@@ -350,7 +350,7 @@ function init() {
  * 切换辅助面板
  * @param detail
  */
-function switchDetail(detail: 'face' | 'essence' | undefined) {
+function switchDetail(detail: 'face' | 'important' | undefined) {
 	if (details.value === detail) {
 		details.value = undefined
 	} else {

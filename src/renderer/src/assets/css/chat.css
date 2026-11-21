@@ -1503,31 +1503,32 @@ input {
     overflow-y: scroll;
 }
 
-.jin-pan-body > div {
+.jin-pan-body > button {
+	all: unset;
+	width: calc(100% - 40px);
+	overflow: hidden;
     background: var(--color-card-2);
     border-radius: 7px;
     padding: 15px 20px;
     margin: 10px 0;
+	transition: background-color 0.3s;
 }
 
-.jin-pan-body > div:first-child {
+.jin-pan-body > button:hover {
+	background-color: var(--color-card-1);
+}
+
+.jin-pan-body > button:first-child {
     margin-top: 0 !important;
 }
 
-.jin-pan-body > div > span {
-    color: var(--color-font-2);
-    text-align: right;
-    font-size: 0.8rem;
-    display: block;
-    width: 100%;
-}
-
-.jin-pan-body > div > div:first-child {
+.jin-pan-body > button > header {
     align-items: center;
     display: flex;
+	margin-bottom: 5px;
 }
 
-.jin-pan-body > div > div:first-child > img {
+.jin-pan-body > button > header > img {
     border: 1px solid var(--color-card-2);
     outline: 2px solid var(--color-main);
     border-radius: 100%;
@@ -1535,44 +1536,32 @@ input {
     width: 25px;
 }
 
-.jin-pan-body > div > div:first-child > div {
+.jin-pan-body > button > header > .sender-info {
     flex-direction: column;
     display: flex;
+	overflow: hidden;
+	justify-content: left;
 }
 
-.jin-pan-body > div > div:first-child a {
-    color: var(--color-font);
+.jin-pan-body > button > header button {
+	all: unset;
+    color: var(--color-main);
     font-size: 0.9rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.jin-pan-body > div > div:first-child span {
+.jin-pan-body > button > header button:hover {
+	text-decoration: underline;
+}
+
+.jin-pan-body > button > header span {
     color: var(--color-font-2);
-    border-radius: 2rem;
     font-size: 0.8rem;
-}
-
-.jin-pan-body > div > div:first-child > span {
-    font-size: 0.8rem;
-    flex: 1;
-    text-align: right;
-}
-
-.jin-pan-body > div > div.context {
-    padding: 15px 15px 5px 15px;
-    align-items: flex-end;
-    flex-direction: row;
-    flex-wrap: wrap;
-    display: flex;
-}
-
-.jin-pan-body > div > div.context > img {
-    border-radius: 7px;
-    max-width: 60%;
-}
-
-.jin-pan-body > div > div.context > img.face {
-    margin: -5px 5px 0 5px;
-    height: 1.4rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .jin-pan-load {

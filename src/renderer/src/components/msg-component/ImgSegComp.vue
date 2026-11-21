@@ -201,7 +201,7 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 				:src="src"
 				:width="naturalWidth || undefined"
 				:height="naturalHeight || undefined"
-				@click="imgClick"
+				@click.stop="imgClick"
 			/>
 			<div v-else class="fail-load">
 				<font-awesome-icon :icon="['fas', 'face-frown']" />

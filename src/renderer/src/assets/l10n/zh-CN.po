@@ -411,7 +411,7 @@ msgstr ""
 msgid "加载图片失败"
 msgstr ""
 
-msgid "精华消息"
+msgid "重要消息"
 msgstr ""
 
 msgid "消息"
@@ -1836,7 +1836,7 @@ msgstr ""
 msgid "获取群公告失败"
 msgstr ""
 
-msgid "获取群精华消息失败"
+msgid "获取群重要消息失败"
 msgstr ""
 
 msgid "解除了你的禁言"
@@ -2519,4 +2519,10 @@ msgid "Matrix 用户名可以带上服务器部分，例如 mxs://matrix.example
 msgstr ""
 
 msgid "Matrix 适配器不支持端到端加密，加密消息会显示为提示文本。"
+msgstr ""
+
+msgid "由 {name}"
+msgstr ""
+
+msgid "于 {time}"
 msgstr ""

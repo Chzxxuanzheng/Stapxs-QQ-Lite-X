@@ -126,10 +126,12 @@ export interface AdapterInterface {
 		group: GroupSession,
 	): Promise<GroupAnnouncementData[] | undefined>
 	/**
-	 * 获取群精华消息
+	 * 获取群重要消息
 	 * @param group
 	 */
-	getGroupEssence?(group: GroupSession): Promise<EssenceData[] | undefined>
+	getImportantMsg?(
+		group: GroupSession,
+	): Promise<ImportantMsgData[] | undefined>
 	/**
 	 * 获取用户自定义表情
 	 * @param userId
@@ -591,18 +593,12 @@ export interface MsgData {
 }
 
 /**
- * 群精华消息的消息段数据
+ * 群重要消息数据
  */
-export type EssenceSeg = TextSegData | ImgSegData | FaceSegData
-/**
- * 群精华消息数据
- */
-export interface EssenceData {
-	sender: UserData // 发送者信息
-	sender_time: number // 发送时间戳
-	operator: UserData // 操作员信息
-	operator_time: number // 操作时间戳
-	content: EssenceSeg[] // 消息内容段
+export interface ImportantMsgData {
+	operator?: UserData // 操作员信息
+	operator_time?: number // 操作时间戳
+	msg: MsgData // 设置的消息
 }
 //#endregion
 

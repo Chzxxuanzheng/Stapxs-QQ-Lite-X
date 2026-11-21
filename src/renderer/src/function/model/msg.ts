@@ -9,7 +9,6 @@
 import app from '@renderer/main'
 import { markRaw, shallowReactive, shallowRef } from 'vue'
 import type {
-	EssenceData,
 	ForwardNodeData,
 	MsgData,
 	SegData,
@@ -27,11 +26,7 @@ import {
 	ReplySeg,
 	Seg,
 } from '@renderer/function/model/segs'
-import {
-	GroupSession,
-	Session,
-	TempSession,
-} from '@renderer/function/model/session'
+import { Session, TempSession } from '@renderer/function/model/session'
 import { Member, User } from '@renderer/function/model/user'
 import { autoMarkRaw, autoReactive } from '@renderer/function/model/utils'
 import { sendStatEvent } from '@renderer/function/utils/appUtil'
@@ -553,23 +548,6 @@ export class SelfPreMsg extends Msg {
 				}),
 			),
 		)
-	}
-}
-
-/**
- * 精华消息
- */
-@autoMarkRaw
-export class EssenceMsg extends Msg {
-	operatorTime: Time
-	operator: User | Member
-	constructor(data: EssenceData, session: GroupSession) {
-		// 变化为Msg用的格式
-		const segs = Msg.parseSegs(data.content)
-		const sender = session.getUserFromData(data.sender)
-		super(segs, sender, session, new Time(data.sender_time))
-		this.operator = session.getUserFromData(data.operator)
-		this.operatorTime = new Time(data.operator_time)
 	}
 }
 
