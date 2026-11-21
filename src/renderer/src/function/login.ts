@@ -224,7 +224,7 @@ async function preCheck(
 	if (
 		globalThis.location.protocol === 'https:' &&
 		!ssl &&
-		!SSL_WHITE_LIST.has(url.split('@').at(0)!)
+		!SSL_WHITE_LIST.has(host)
 	) {
 		return $t(
 			'https页面不支持非ssl连接，请配备证书或者更换至非http版本的页面',
