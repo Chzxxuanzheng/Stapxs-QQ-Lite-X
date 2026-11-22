@@ -81,6 +81,7 @@
 
 <script setup lang="ts">
 import { User, Member } from '@renderer/function/model/user'
+import UserName from '@root/src/renderer/src/components/UserName.vue'
 
 const { user: userProp } = defineProps<{
 	user: User | number | (() => User | number)
