@@ -1455,6 +1455,30 @@ input {
     border-radius: 7px;
 }
 
+.system-face-bar > div:has(> .no-support) {
+	display: flex;
+}
+
+.system-face-bar .no-support {
+	margin: auto;
+	display: inline-flex;
+	flex-direction: column;
+	width: 110px;
+	height: 110px;
+	text-align: center;
+	background-color: var(--color-card-2);
+}
+
+.system-face-bar .no-support > svg {
+	font-size: 2rem;
+}
+
+.system-face-bar .no-support > span {
+	font-size: 0.7rem;
+	width: 60px;
+}
+
+
 .jin-pan {
     pointer-events: all;
     background: var(--color-card-1);
