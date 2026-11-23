@@ -83,8 +83,8 @@
     color: var(--color-font-r);
 }
 
-.message-body a.link,
-.message-body button.link {
+a.link,
+button.link {
 	all: unset;
     text-decoration: underline;
     display: inline-block;
@@ -92,8 +92,8 @@
     opacity: 0.8;
 }
 
-.message-body a.link:before,
-.message-body button.link:before {
+a.link:before,
+button.link:before {
     text-align: center;
     content: '🔗';
     color: transparent;
