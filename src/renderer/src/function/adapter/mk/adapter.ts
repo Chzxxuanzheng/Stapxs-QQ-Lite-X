@@ -47,10 +47,11 @@ import {
 	LinkSegData,
 	ButtonSegData,
 	AdapterName,
+	type Resource,
+	type ResourceData,
 } from '@renderer/function/adapter/interface'
 
 import { handleEvent } from '@renderer/function/event'
-import { Resource } from '@renderer/function/model/resource'
 import {
 	AtAllSeg,
 	AtSeg,
@@ -131,6 +132,12 @@ import Emoji from '@renderer/function/model/emoji'
 import { parseMarkdown } from '@root/src/renderer/src/function/utils/markdown'
 import { ButtonSeg } from '@root/src/renderer/src/function/model/segs/buttonSeg'
 import z from 'zod'
+import {
+	createFileResourceData,
+	createMediaResourceData,
+	createResource,
+} from '@root/src/renderer/src/function/adapter/mk/resource'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 // 定义 API 装饰器：在方法外层包裹 try/catch，失败时返回 undefined
 function api(_: any, propertyKey: string, descriptor: PropertyDescriptor) {
@@ -235,6 +242,18 @@ export class MilkyAdapter implements AdapterInterface {
 		}
 		result.push(currentSegs)
 		return result
+	}
+
+	/**
+	 * 获取文件
+	 * @param data 资源数据
+	 */
+	getResource(data: ResourceData): Resource | undefined {
+		try {
+			return createResource(data, this)
+		} catch {
+			return undefined
+		}
 	}
 
 	/**
@@ -493,17 +512,6 @@ export class MilkyAdapter implements AdapterInterface {
 	async getCustomFace(): Promise<string[] | undefined> {
 		const data = await this.callApi('GetCustomFaceUrlList', {})
 		return data?.urls ?? undefined
-	}
-	/**
-	 * 获取资源url
-	 * @param id 资源id
-	 */
-	@api
-	async getResource(id: string): Promise<string | undefined> {
-		const data = await this.callApi('GetResourceTempUrl', {
-			resource_id: id,
-		})
-		return data.url
 	}
 	//#endregion
 
@@ -1127,10 +1135,7 @@ export class MilkyAdapter implements AdapterInterface {
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(
-					data.data.temp_url,
-					data.data.resource_id,
-				),
+				resource: createMediaResourceData(data.data.resource_id),
 				isFace: data.data.sub_type === 'sticker',
 				width: data.data.width,
 				height: data.data.height,
@@ -1144,7 +1149,7 @@ export class MilkyAdapter implements AdapterInterface {
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 				isFace: true,
 				width: 300,
 				height: 300,
@@ -1161,7 +1166,7 @@ export class MilkyAdapter implements AdapterInterface {
 			return [
 				{
 					type: 'image',
-					url: Resource.fromUrl(emoji.superValue),
+					resource: ResourceManager.createData(emoji.superValue),
 					width: 300,
 					height: 300,
 					isFace: true,
@@ -1190,7 +1195,7 @@ export class MilkyAdapter implements AdapterInterface {
 			return [
 				{
 					type: 'image',
-					url: Resource.fromUrl(emoji.superValue),
+					resource: ResourceManager.createData(emoji.superValue),
 					width: 300,
 					height: 300,
 					isFace: true,
@@ -1232,11 +1237,7 @@ export class MilkyAdapter implements AdapterInterface {
 		return [
 			{
 				type: 'video',
-				file: $t('[视频]'),
-				url: Resource.fromUrl(
-					data.data.temp_url,
-					data.data.resource_id,
-				),
+				resource: createMediaResourceData(data.data.resource_id),
 			},
 		]
 	}
@@ -1270,47 +1271,39 @@ export class MilkyAdapter implements AdapterInterface {
 		data: ISeg.FileSeg,
 		msg?: IncomingMessage,
 	): Promise<FileSegData[]> {
-		let url: string
-		try {
-			if (msg?.message_scene === 'group') {
-				const re = await this.callApi('GetGroupFileDownloadUrl', {
-					group_id: msg.peer_id,
-					file_id: data.data.file_id,
-				})
-				url = re.download_url
-			} else if (msg?.message_scene === 'friend') {
-				const runtimeData = useRuntimeData()
-				const re = await this.callApi('GetPrivateFileDownloadUrl', {
-					user_id: msg.peer_id,
-					file_id: data.data.file_id,
-					file_hash: data.data.file_hash!,
-					// 1.3 起才支持，低版本省略以走协议端默认值
-					is_self_send:
-						versionCompare(this.milkyVersion, '1.3') === -1
-							? undefined
-							: msg.sender_id ===
-								Number(runtimeData.loginInfo?.uin),
-				})
-				url = re.download_url
-			} else {
-				url = ''
-			}
-		} catch {
-			url = ''
+		let resource: ResourceData | undefined
+		if (msg?.message_scene === 'friend') {
+			const runtimeData = useRuntimeData()
+			resource = createFileResourceData({
+				type: 'friend',
+				userId: msg.peer_id,
+				fileId: data.data.file_id,
+				fileName: data.data.file_name,
+				fileHash: data.data.file_name,
+				isSelfSend:
+					msg.sender_id === Number(runtimeData.loginInfo?.uin),
+			})
+		} else if (msg?.message_scene === 'group') {
+			resource = createFileResourceData({
+				type: 'group',
+				groupId: msg!.peer_id,
+				fileId: data.data.file_id,
+				fileName: data.data.file_name,
+			})
 		}
+
+		if (!resource) return []
+
 		return [
 			{
 				type: 'file',
 				name: data.data.file_name,
 				size: data.data.file_size,
-				url: `${url}${data.data.file_name}`,
+				resource,
 				file_id: data.data.file_id,
 			},
 		]
 	}
-	// async pokeParser(_: ObPokeSeg): Promise<PokeSegData> {
-	//     return { type: 'poke' }
-	// }
 	async xmlParser(
 		data: ISeg.XmlSeg,
 		_?: IncomingMessage,
@@ -1336,7 +1329,7 @@ export class MilkyAdapter implements AdapterInterface {
 				const size = imageSizeRe.exec(node.alt ?? '')
 				const seg: ImgSegData = {
 					type: 'image',
-					url: Resource.fromUrl(url),
+					resource: ResourceManager.createData(url),
 					isFace: false,
 				}
 				if (size) {
@@ -1531,7 +1524,7 @@ export class MilkyAdapter implements AdapterInterface {
 		return {
 			type: 'image',
 			data: {
-				uri: seg.rawUrl,
+				uri: (await this.getUrlFromResource(seg.resource)) ?? '',
 				sub_type: seg.isFace ? 'sticker' : 'normal',
 			},
 		}
@@ -1563,7 +1556,7 @@ export class MilkyAdapter implements AdapterInterface {
 		return {
 			type: 'video',
 			data: {
-				uri: seg.rawUrl,
+				uri: (await this.getUrlFromResource(seg.resource)) ?? '',
 			},
 		}
 	}
@@ -1716,13 +1709,10 @@ export class MilkyAdapter implements AdapterInterface {
 			)
 		else {
 			const operatorData = data.operator_id
-				? await this.callApi('GetGroupMemberInfo', {
-						group_id: data.group_id,
-						user_id: data.operator_id,
-					})
+				? await this.getGroupMemberInfo(data.group_id, data.operator_id)
 				: undefined
 			operator = operatorData
-				? this.parseMember(operatorData.member, data.group_id)
+				? this.parseMember(operatorData, data.group_id)
 				: this.buildUnknownUser(data.user_id)
 		}
 
@@ -1953,6 +1943,78 @@ export class MilkyAdapter implements AdapterInterface {
 		if (data.messages.at(-1)?.message_seq === startId) data.messages.pop() // 移除起始消息
 		return data
 	}
+
+	/**
+	 * 获取资源url
+	 * @param id 资源id
+	 */
+	@api
+	async getResourceTempUrl(id: string): Promise<string | undefined> {
+		const data = await this.callApi('GetResourceTempUrl', {
+			resource_id: id,
+		})
+		return data.url
+	}
+
+	/**
+	 * 获取群文件下载链接
+	 * @param groupId 群号
+	 * @param fileId 文件id
+	 */
+	@api
+	async getGroupFileDownloadUrl(
+		groupId: number,
+		fileId: string,
+	): Promise<string | undefined> {
+		const re = await this.callApi('GetGroupFileDownloadUrl', {
+			group_id: groupId,
+			file_id: fileId,
+		})
+		return re.download_url
+	}
+
+	/**
+	 * 获取私聊文件下载链接
+	 * @param userId 好友id
+	 * @param fileId 文件id
+	 * @param fileHash 文件哈希
+	 * @param isSelfSend 是否是自己发送的
+	 */
+	@api
+	async getPrivateFileDownloadUrl(
+		userId: number,
+		fileId: string,
+		fileHash: string,
+		isSelfSend: boolean,
+	): Promise<string | undefined> {
+		const re = await this.callApi('GetPrivateFileDownloadUrl', {
+			user_id: userId,
+			file_id: fileId,
+			file_hash: fileHash!,
+			// 1.3 起才支持，低版本省略以走协议端默认值
+			is_self_send: isSelfSend,
+		})
+		return re.download_url
+	}
+
+	/**
+	 * 获取私聊文件下载链接
+	 * @param groupId 群号
+	 * @param memberId 成员ID
+	 */
+	@api
+	async getGroupMemberInfo(
+		groupId: number,
+		memberId: number,
+	): Promise<GroupMemberEntity | undefined> {
+		return (
+			await this.callApi('GetGroupMemberInfo', {
+				group_id: groupId,
+				user_id: memberId,
+			})
+		).member
+	}
+
 	protected getScene(
 		type: 'user' | 'group' | 'temp',
 	): 'friend' | 'group' | 'temp' {
@@ -1994,6 +2056,12 @@ export class MilkyAdapter implements AdapterInterface {
 						file.uploader_id,
 						groupId,
 					),
+					resource: createFileResourceData({
+						type: 'group',
+						fileId: file.file_id,
+						fileName: file.file_name,
+						groupId: groupId,
+					}),
 				})),
 			),
 			folders: await Promise.all(
@@ -2015,16 +2083,9 @@ export class MilkyAdapter implements AdapterInterface {
 	}
 	protected async getMemberFromGroup(
 		memberId: number,
-		groupId: number,
+		_groupId: number,
 	): Promise<UserData> {
-		const member = await this.callApi('GetGroupMemberInfo', {
-			group_id: groupId,
-			user_id: memberId,
-		})
-
-		return member
-			? this.parseMember(member.member, groupId)
-			: this.buildUnknownUser(memberId)
+		return this.buildUnknownUser(memberId)
 	}
 	//#region == 用户相关 =======================
 	protected buildUnknownUser(
@@ -2106,6 +2167,24 @@ export class MilkyAdapter implements AdapterInterface {
 		const result = {}
 		result[this.name] = data
 		return result
+	}
+	protected async getUrlFromResource(
+		resource: Resource,
+	): Promise<string | undefined> {
+		if (resource.state !== 'ok') await resource.loading()
+
+		return new Promise((resolve, reject) => {
+			if (!resource.blob) return resolve(resource.remoteUrl)
+
+			const reader = new FileReader()
+			reader.onload = () => {
+				const dataUrl = reader.result as string // "data:text/plain;base64,xxxx"
+				const payload = dataUrl.slice(dataUrl.indexOf(',') + 1)
+				resolve(`base64://${payload}`)
+			}
+			reader.onerror = () => reject(reader.error)
+			reader.readAsDataURL(resource.blob)
+		})
 	}
 	//#endregion
 }

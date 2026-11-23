@@ -26,6 +26,15 @@ export type SendMsgTextType = 'md' | 'text'
 
 export type AdapterName = Brand<string, 'AdapterName'>
 
+/**
+ * 资源缩略图参数
+ */
+export interface ResourceThumbnailOptions {
+	width: number
+	height: number
+	method?: 'crop' | 'scale'
+}
+
 export interface AdapterInterface {
 	// 基础信息
 	/**
@@ -134,14 +143,14 @@ export interface AdapterInterface {
 	): Promise<ImportantMsgData[] | undefined>
 	/**
 	 * 获取用户自定义表情
-	 * @param userId
+	 * @returns 表情图片地址列表；undefined 表示加载失败
 	 */
 	getCustomFace?(): Promise<string[] | undefined>
 	/**
-	 * 获取资源url
-	 * @param id
+	 * 获取资源实例
+	 * @param id 资源 ID
 	 */
-	getResource?(id: string): Promise<string | undefined>
+	getResource(data: ResourceData): Resource | undefined
 	//#endregion
 
 	//#region == 群聊相关 ======================
@@ -276,11 +285,6 @@ export interface AdapterInterface {
 		group: GroupSession,
 		folderId: string,
 	): Promise<FilesData | undefined>
-	/**
-	 * 获取文件下载连接
-	 * @param file 要下载的文件
-	 */
-	getGroupFileUrl?(file: GroupFile): Promise<string | undefined>
 	/**
 	 * 发送文件到群里
 	 * @param group
@@ -444,6 +448,7 @@ export interface GroupFileData {
 	dead_time?: number // 过期时间
 	upload_time: number // 上传时间
 	uploader: UserData // 上传者ID
+	resource: ResourceData // 资源
 }
 
 /**
@@ -605,7 +610,7 @@ export interface ImportantMsgData {
 //#region == 消息段 ================================================
 export interface SegData {
 	type: string // 消息段类型
-	extra?: Record<string, Record<AdapterName, any>> // 额外信息
+	extra?: ExtraInfo // 额外信息
 }
 
 //#region == Markdown ==================================
@@ -684,7 +689,7 @@ export type MdSegData =
 
 export interface ImgSegData extends SegData {
 	type: 'image' // 消息段类型
-	url: Resource // 图片链接
+	resource: ResourceData // 图片链接
 	isFace: boolean // 是否是表情图片
 	isLottie?: boolean // 是否是Lottie
 	summary?: string // 预览信息
@@ -708,13 +713,12 @@ export interface FileSegData extends SegData {
 	type: 'file' // 消息段类型
 	name: string // 文件名称
 	size: number // 文件大小，单位字节
-	url: string // 文件链接
 	file_id: string // 文件ID
+	resource: ResourceData // 资源
 }
 export interface VideoSegData extends SegData {
 	type: 'video' // 消息段类型
-	file: string // 视频文件链接
-	url: Resource // 视频链接
+	resource: ResourceData // 视频链接
 }
 // 正常的合并转发没几层...就一并解析了吧
 export interface ForwardSegData extends SegData {
@@ -758,5 +762,35 @@ export interface ErrorSegData extends SegData {
 export interface ForwardNodeData {
 	sender: UserData // 发送者信息
 	content: SegData[] // 消息内容段
+}
+//#endregion
+
+//#region == 杂项 ==================================================
+export type ExtraInfo = Record<string, Record<AdapterName, any>>
+
+export type Resource = {
+	adapter?: AdapterName
+	loading(): Promise<boolean>
+	serialize(): ResourceData
+} & (
+	| {
+			get state(): 'fail' | 'loading' | 'expiration'
+			get blob(): undefined
+			get url(): undefined
+			get remoteUrl(): undefined
+			get canVisit(): false
+	  }
+	| {
+			get state(): 'ok'
+			get blob(): undefined | Blob
+			get url(): string
+			get remoteUrl(): string
+			get canVisit(): boolean
+	  }
+)
+
+export type ResourceData = {
+	adapter?: AdapterName
+	info: Record<string, any>
 }
 //#endregion

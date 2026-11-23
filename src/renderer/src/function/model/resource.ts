@@ -1,96 +1,96 @@
-/*
- * @FileDescription: 资源模型
- * @Author: Mr.Lee
- * @Date: 2025/07/15
- * @Version: 1.0
- * @Description: 对tx资源id的封装，支持主动获取资源id
- */
+import {
+	Resource,
+	ResourceData,
+} from '@root/src/renderer/src/function/adapter/interface'
+import { ProxyUrl } from '@root/src/renderer/src/function/model/proxyUrl'
+import useRuntimeData from '@root/src/renderer/src/state/runtimeData'
+import { markRaw } from 'vue'
+type DefaultUrlResourceType = Resource & { state: 'ok'; blob: undefined }
+type DefaultBlobResourceType = Resource & { state: 'ok'; blob: Blob }
 
-import { markRaw, shallowRef } from 'vue'
-import useRuntimeData from '@renderer/state/runtimeData'
-import { ProxyUrl } from '@renderer/function/model/proxyUrl'
+type DefaultResourceType = DefaultUrlResourceType | DefaultBlobResourceType
 
-export class Resource {
-	_id?: string
-	_url = shallowRef<ProxyUrl>(undefined as unknown as ProxyUrl)
-	private refreshTimeout: undefined | ReturnType<typeof setTimeout>
-
-	protected constructor(id: string | undefined, url: string) {
-		this._id = id
-		this._url.value = new ProxyUrl(url)
-
-		// 设置定时更新
-		this.scheduleRefresh()
-	}
-
-	/**
-	 * 通过资源id创建
-	 * 适配器不支持获取资源时url为空字符串
-	 * @param id
-	 * @returns
-	 */
-	static async fromId(id: string): Promise<Resource> {
-		const runtimeData = useRuntimeData()
-		if (!runtimeData.nowAdapter?.getResource) return new Resource(id, '')
-		const url = await runtimeData.nowAdapter.getResource(id)
-		if (!url) return new Resource(id, '')
-		return markRaw(new Resource(id, url))
-	}
-
-	/**
-	 * 通过资源url创建
-	 * @param url
-	 * @param id
-	 * @returns
-	 */
-	static fromUrl(url: string, id?: string): Resource {
-		return markRaw(new Resource(id, url))
+class UrlResource implements DefaultUrlResourceType {
+	readonly state = 'ok'
+	private _url: ProxyUrl
+	constructor(url: string) {
+		this._url = new ProxyUrl(url)
 	}
 
 	get url(): string {
-		return this._url.value.url
+		return this._url.url
 	}
 
-	get proxyUrl(): ProxyUrl {
-		return this._url.value
+	get remoteUrl() {
+		return this._url.raw
 	}
 
-	get rawUrl(): string {
-		return this._url.value.raw
+	get blob(): undefined {
+		return
 	}
 
-	protected scheduleRefresh(): void {
-		clearTimeout(this.refreshTimeout)
-		if (!this._id) return
-
-		const ref = new WeakRef(this)
-		this.refreshTimeout = setTimeout(
-			() => void ref.deref()?.refresh(),
-			55 * 60 * 1000,
-		)
+	get canVisit(): boolean {
+		const runtime = useRuntimeData()
+		return runtime.tags.canCors
 	}
 
-	protected async _refresh_func(): Promise<boolean> {
-		const runtimeData = useRuntimeData()
-		if (!runtimeData.nowAdapter?.getResource) return false
-		const newUrl = await runtimeData.nowAdapter.getResource(
-			this._id as string,
-		)
-		if (!newUrl) return false
-		this._url.value = new ProxyUrl(newUrl)
-
+	async loading(): Promise<boolean> {
 		return true
 	}
 
-	async refresh(): Promise<boolean> {
-		clearTimeout(this.refreshTimeout)
-
-		if (!this._id) return false
-
-		const re = await this._refresh_func()
-
-		this.scheduleRefresh()
-
-		return re
+	serialize(): ResourceData {
+		return {
+			info: {
+				data: this._url.raw,
+			},
+		}
 	}
 }
+
+class BlobResource implements DefaultBlobResourceType {
+	readonly state = 'ok'
+	readonly canVisit = true
+	readonly url: string
+	constructor(readonly blob: Blob) {
+		this.url = URL.createObjectURL(blob)
+	}
+
+	get remoteUrl() {
+		return this.url
+	}
+
+	async loading(): Promise<boolean> {
+		return true
+	}
+
+	serialize(): ResourceData {
+		return {
+			info: {
+				data: this.blob,
+			},
+		}
+	}
+}
+
+const ResourceManager = {
+	parse(resource: ResourceData) {
+		if (!resource.adapter) return markRaw(this.create(resource.info.data))
+		const runtime = useRuntimeData()
+		if (runtime.nowAdapter?.name !== resource.adapter)
+			throw new Error('无法获取对应适配器')
+		return markRaw(runtime.nowAdapter.getResource(resource))
+	},
+	create(data: string | Blob): DefaultResourceType {
+		if (typeof data === 'string') return new UrlResource(data)
+		else return new BlobResource(data)
+	},
+	createData(data: string | Blob): ResourceData {
+		return {
+			info: {
+				data: data,
+			},
+		}
+	},
+}
+
+export default ResourceManager

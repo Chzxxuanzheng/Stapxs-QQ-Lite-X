@@ -25,10 +25,11 @@ import imageCompression from 'browser-image-compression'
 import app from '@renderer/main'
 import { SendMsgTextType } from '@root/src/renderer/src/function/adapter/interface'
 import { parseMarkdown } from '@root/src/renderer/src/function/utils/markdown'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 interface ImgCache {
 	state: 'compressing' | 'done' | 'error'
-	dataurl?: string
+	blob?: Blob
 	id: number
 }
 
@@ -190,10 +191,11 @@ export class InputMsg {
 	 */
 	async render(type: SendMsgTextType): Promise<Seg[]> {
 		const $t = app.config.globalProperties.$t
+
 		// 解析图片
-		for (const info of this.imgCache.values()) {
+		const parseImg = async (cache: ImgCache) => {
 			let seg: Seg
-			switch (info.state) {
+			switch (cache.state) {
 				case 'compressing':
 					seg = TextSeg.create(`[${$t('正在处理图片')}]`)
 					break
@@ -201,20 +203,32 @@ export class InputMsg {
 					seg = TextSeg.create(`[${$t('图片处理失败')}]`)
 					break
 				case 'done':
-					seg = new ImgSeg(
-						'base64://' +
-							info.dataurl!.substring(
-								info.dataurl!.indexOf('base64,') + 7,
-								info.dataurl!.length,
-							),
-					)
+					let width: number | undefined
+					let height: number | undefined
+					try {
+						const bmp = await createImageBitmap(cache.blob!)
+						width = bmp.width
+						height = bmp.height
+						bmp.close()
+					} catch {}
+
+					seg = new ImgSeg({
+						type: 'image',
+						resource: ResourceManager.createData(cache.blob!),
+						isFace: false,
+						width: width,
+						height: height,
+					})
 					break
 			}
-			this.sqCache[info.id] = seg
+			this.sqCache[cache.id] = seg
 		}
+		await Promise.all(this.imgCache.values().map(parseImg))
+
 		// 解析消息
 		let back = await this.parseMsgToSegs(type)
 		const runtimeData = useRuntimeData()
+
 		// 插入引用
 		if (this.reply?.message_id) {
 			const front: Seg[] = [new ReplySeg(this.reply.message_id)]
@@ -235,6 +249,7 @@ export class InputMsg {
 				}
 			}
 		}
+
 		return back
 	}
 
@@ -311,11 +326,10 @@ export class InputMsg {
 			}
 		}
 
-		const dataurl = await imageCompression.getDataUrlFromFile(img)
 		const imgInfo = this.imgCache.get(hash)
 		if (!imgInfo) return
 		imgInfo.state = 'done'
-		imgInfo.dataurl = dataurl
+		imgInfo.blob = img
 	}
 
 	/**

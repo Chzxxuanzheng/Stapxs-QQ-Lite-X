@@ -24,14 +24,28 @@ const rootRef = useTemplateRef<HTMLDivElement>('rootRef')
 
 const viewer = useViewer()
 
-const src = computed(() => {
-	const url = seg.url
-	if (!url) return ''
-	if (url.startsWith('base64://')) {
-		return url.replace('base64://', 'data:image/png;base64,')
+/**
+ * 资源就绪后可直接使用的地址
+ */
+const sourceUrl = shallowRef('')
+
+/**
+ * 解析资源地址，资源未就绪时先触发加载
+ * @returns 可用的资源地址，失败返回 undefined
+ */
+async function resolveUrl(): Promise<string | undefined> {
+	const resource = seg.resource
+	if (!resource) return undefined
+	if (resource.state !== 'ok') {
+		try {
+			await resource.loading()
+		} catch {
+			return undefined
+		}
 	}
-	return url
-})
+	if (resource.state !== 'ok') return undefined
+	return resource.url
+}
 
 const naturalWidth = shallowRef(seg.width ?? 0)
 const naturalHeight = shallowRef(seg.height ?? 0)
@@ -68,18 +82,22 @@ function init() {
  * 初始化图片尺寸信息
  */
 async function initImg() {
-	const load = seg.isLottie ? loadedLottie : loadedImg
-	let loadResult = await load()
-	if (!loadResult) {
-		await seg.refreshResource()
-		loadResult = await load()
+	sourceUrl.value = ''
+	// 资源未就绪时在这里触发加载
+	const url = await resolveUrl()
+	if (!url) {
+		state.value = 'error'
+		return
 	}
+	sourceUrl.value = url
 
+	const load = seg.isLottie ? loadedLottie : loadedImg
+	const loadResult = await load()
 	if (!loadResult) state.value = 'error'
 }
 
 async function loadedImg(): Promise<boolean> {
-	if (!src.value) return false
+	if (!sourceUrl.value) return false
 	return new Promise((resolve) => {
 		const img = new Image()
 		img.onload = () => {
@@ -94,12 +112,12 @@ async function loadedImg(): Promise<boolean> {
 			resolve(false)
 		}
 
-		img.src = src.value
+		img.src = sourceUrl.value
 	})
 }
 
 async function loadedLottie(): Promise<boolean> {
-	if (!seg.url) return false
+	if (!sourceUrl.value) return false
 
 	const size = await new Promise<
 		{ width: number; height: number } | undefined
@@ -120,7 +138,7 @@ async function loadedLottie(): Promise<boolean> {
 
 		render(
 			h(LazyLottie, {
-				animationLink: seg.url,
+				animationLink: sourceUrl.value,
 				onLoaded: (result) => finish(result),
 			}),
 			host,
@@ -190,15 +208,15 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 				spin
 			/>
 			<LazyLottie
-				v-else-if="seg.isLottie"
-				:animation-link="seg.url"
+				v-else-if="seg.isLottie && sourceUrl"
+				:animation-link="sourceUrl"
 				:title="seg.summary"
 			/>
 			<img
 				v-else-if="state === 'loaded'"
 				:alt="seg.summary"
 				:title="seg.summary"
-				:src="src"
+				:src="sourceUrl"
 				:width="naturalWidth || undefined"
 				:height="naturalHeight || undefined"
 				@click.stop="imgClick"
@@ -206,7 +224,7 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 			<div v-else class="fail-load">
 				<font-awesome-icon :icon="['fas', 'face-frown']" />
 				{{ $t('加载图片失败') }}
-				<a :href="src" target="_blank" class="link">
+				<a :href="sourceUrl" target="_blank" class="link">
 					{{ $t('预览图片') }}
 				</a>
 			</div>

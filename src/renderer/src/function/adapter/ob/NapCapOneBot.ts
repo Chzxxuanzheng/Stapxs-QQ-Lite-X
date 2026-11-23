@@ -1,6 +1,5 @@
 import { GroupFile, GroupFileFolder } from '@renderer/function/model/file'
 import { Msg } from '@renderer/function/model/msg'
-import { Resource } from '@renderer/function/model/resource'
 import { FileSeg, ForwardSeg, ImgSeg } from '@renderer/function/model/segs'
 import {
 	GroupSession,
@@ -25,6 +24,7 @@ import {
 	MessageEventData,
 	MsgData,
 	PokeEventData,
+	ResourceData,
 	ResponseEventData,
 	UserData,
 } from '@renderer/function/adapter/interface'
@@ -66,6 +66,12 @@ import {
 	ObConnector,
 } from '@renderer/function/adapter/ob/utils'
 import { Gender } from '@renderer/function/adapter/enmu'
+import ResourceManager from '@renderer/function/model/resource'
+import {
+	createGroupFileResourceData,
+	createPrivateFileResourceData,
+	createRkeyResourceData,
+} from '@renderer/function/adapter/ob/resource'
 import semver from 'semver'
 
 export default class NapCapOneBot extends OneBotAdapter {
@@ -360,7 +366,7 @@ export default class NapCapOneBot extends OneBotAdapter {
 	 * @param id 资源id
 	 */
 	@api
-	async getResource(id: string): Promise<string | undefined> {
+	async getResourceTempUrl(id: string): Promise<string | undefined> {
 		const [type, url] = id.split('|||') as [RkeyType, string]
 		const rkey = await this.getRkey(type)
 		if (!rkey) return url
@@ -413,16 +419,36 @@ export default class NapCapOneBot extends OneBotAdapter {
 	}
 
 	@api
-	async getGroupFileUrl(file: GroupFile): Promise<string | undefined> {
+	async getGroupFileDownloadUrl(
+		groupId: number,
+		fileId: string,
+	): Promise<string | undefined> {
 		const data: NcObGetFileUrl = await this.connector.send(
 			'get_group_file_url',
 			{
-				group_id: file.group.id,
-				file_id: file.id,
+				group_id: groupId,
+				file_id: fileId,
 			},
 		)
 
-		return `${data.data.url}${file.name}`
+		return data.data.url
+	}
+
+	@api
+	async getPrivateFileDownloadUrl(
+		_userId: number,
+		fileId: string,
+		_fileHash: string,
+		_isSelfSend: boolean,
+	): Promise<string | undefined> {
+		const data: NcObGetFileUrl = await this.connector.send(
+			'get_private_file_url',
+			{
+				file_id: fileId,
+			},
+		)
+
+		return data.data.url
 	}
 	/**
 	 * 发送文件到群里
@@ -557,7 +583,11 @@ export default class NapCapOneBot extends OneBotAdapter {
 			return [
 				{
 					type: 'image',
-					url: await this.createResource(data.data.url, type),
+					resource: createRkeyResourceData(
+						data.data.url,
+						type,
+						this.name,
+					),
 					isFace:
 						data.data.sub_type === 7 || data.data.sub_type === 1,
 					summary: data.data.summary || '[图片]',
@@ -567,7 +597,7 @@ export default class NapCapOneBot extends OneBotAdapter {
 			return [
 				{
 					type: 'image',
-					url: Resource.fromUrl(data.data.url),
+					resource: ResourceManager.createData(data.data.url),
 					summary: data.data.summary,
 					isFace: true,
 					width: 300,
@@ -576,13 +606,48 @@ export default class NapCapOneBot extends OneBotAdapter {
 			]
 		}
 	}
-	async fileParser(data: NcObFileSeg, _?: ObMsg): Promise<FileSegData[]> {
+	async fileParser(data: NcObFileSeg, msg?: ObMsg): Promise<FileSegData[]> {
+		const fileName = data.data.file
+		let resource: ResourceData
+		if (msg?.message_type === 'group' && msg.group_id) {
+			resource = createGroupFileResourceData(
+				{
+					groupId: msg.group_id,
+					fileId: data.data.file_id,
+					fileName,
+				},
+				this.name,
+			)
+		} else if (msg?.message_type === 'private' && msg.user_id) {
+			const runtimeData = useRuntimeData()
+			const senderId = (msg.sender as { user_id?: number }).user_id
+			resource = createPrivateFileResourceData(
+				{
+					userId: msg.user_id,
+					fileId: data.data.file_id,
+					fileHash: '',
+					fileName,
+					isSelfSend:
+						senderId?.toString() === runtimeData.loginInfo?.uin,
+					appendFileName: false,
+					fallbackUrl: data.data.url
+						? `${data.data.url}${data.data.file}`
+						: undefined,
+				},
+				this.name,
+			)
+		} else {
+			resource = ResourceManager.createData(
+				`${data.data.url}${data.data.file}`,
+			)
+		}
+
 		return [
 			{
 				type: 'file',
-				name: data.data.file,
+				name: fileName,
 				size: data.data.file_size,
-				url: `${data.data.url}${data.data.file}`,
+				resource,
 				file_id: data.data.file_id,
 			},
 		]
@@ -647,11 +712,12 @@ export default class NapCapOneBot extends OneBotAdapter {
 	): Promise<NcObImgSeg | ObFaceSeg> {
 		const superFace = this.getSuperFace(seg)
 		if (superFace) return superFace
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'image',
 			data: {
-				url: seg.url,
-				file: seg.url,
+				url,
+				file: url,
 				sub_type: seg.isFace ? 7 : 0, // 0表示普通图片，7表示表情
 				summary: seg.summary,
 				file_size: 0,
@@ -660,13 +726,14 @@ export default class NapCapOneBot extends OneBotAdapter {
 	}
 	async fileSerializer(seg: FileSeg): Promise<NcObFileSeg> {
 		if (!seg.file_id) throw new Error('文件消息必须有 file_id')
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'file',
 			data: {
-				file: seg.url,
+				file: url,
 				file_id: seg.file_id,
 				file_size: seg.size,
-				url: seg.url,
+				url,
 			},
 		}
 	}
@@ -814,6 +881,14 @@ export default class NapCapOneBot extends OneBotAdapter {
 						file.uploader,
 						groupId,
 					),
+					resource: createGroupFileResourceData(
+						{
+							groupId,
+							fileId: file.file_id,
+							fileName: file.file_name,
+						},
+						this.name,
+					),
 				})),
 			),
 			folders: await Promise.all(
@@ -855,32 +930,5 @@ export default class NapCapOneBot extends OneBotAdapter {
 			return rkey
 		}
 		return undefined
-	}
-
-	private async createResource(
-		url: string,
-		type: RkeyType,
-	): Promise<Resource> {
-		let baseUrl: string
-		try {
-			const u = new URL(url)
-			u.searchParams.delete('rkey')
-			baseUrl = u.toString()
-		} catch {
-			// 回退方案：使用正则在不能用 URL 的情况下处理
-			baseUrl = url.replace(/([?&])rkey=[^&]*(&?)/, (_, sep, tail) =>
-				tail ? sep : '',
-			)
-		}
-		const id = `${type}|||${baseUrl}`
-		let resUrl: string
-		const rkey = await this.getRkey(type)
-		if (rkey) {
-			const sep = baseUrl.includes('?') ? '&' : '?'
-			resUrl = `${baseUrl}${sep}rkey=${rkey}`
-		} else {
-			resUrl = url // 无法获取 rkey，使用原始 url
-		}
-		return Resource.fromUrl(resUrl, id)
 	}
 }

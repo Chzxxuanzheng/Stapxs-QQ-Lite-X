@@ -1,6 +1,4 @@
-import { GroupFile } from '@renderer/function/model/file'
 import { Msg } from '@renderer/function/model/msg'
-import { Resource } from '@renderer/function/model/resource'
 import { ForwardSeg, ImgSeg, FileSeg } from '@renderer/function/model/segs'
 import {
 	GroupSession,
@@ -54,6 +52,8 @@ import type {
 } from '@renderer/function/adapter/ob/type'
 import { ObConnector, getGender } from '@renderer/function/adapter/ob/utils'
 import { Gender } from '@renderer/function/adapter/enmu'
+import ResourceManager from '@renderer/function/model/resource'
+import { createGroupFileResourceData } from '@renderer/function/adapter/ob/resource'
 import z from 'zod'
 
 const mfaceExtraSchema = z.object({
@@ -381,12 +381,15 @@ export default class LagrangeOneBot
 	}
 
 	@api
-	async getGroupFileUrl(file: GroupFile): Promise<string | undefined> {
+	async getGroupFileDownloadUrl(
+		groupId: number,
+		fileId: string,
+	): Promise<string | undefined> {
 		const data: LgrObGetFileUrl = await this.connector.send(
 			'get_group_file_url',
 			{
-				group_id: file.group.id,
-				file_id: file.id,
+				group_id: groupId,
+				file_id: fileId,
 			},
 		)
 
@@ -432,7 +435,7 @@ export default class LagrangeOneBot
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 				isFace: data.data.subType === 7 || data.data.subType === 1,
 				summary: data.data.summary,
 			},
@@ -442,7 +445,7 @@ export default class LagrangeOneBot
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 				isFace: true,
 				width: 300,
 				height: 300,
@@ -457,7 +460,7 @@ export default class LagrangeOneBot
 				type: 'file',
 				name: data.data.file_name,
 				size: 0,
-				url: data.data.url,
+				resource: ResourceManager.createData(data.data.url),
 				file_id: data.data.file_id,
 			},
 		]
@@ -469,11 +472,12 @@ export default class LagrangeOneBot
 	): Promise<LgrObImgSeg | ObFaceSeg> {
 		const superFace = this.getSuperFace(seg)
 		if (superFace) return superFace
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'image',
 			data: {
-				url: seg.url,
-				file: seg.url,
+				url,
+				file: url,
 				subType: seg.isFace ? 7 : undefined, // 0表示普通图片，7表示表情
 				summary: seg.summary,
 			},
@@ -482,11 +486,12 @@ export default class LagrangeOneBot
 	async fileSerializer(seg: FileSeg): Promise<LgrObFileSeg> {
 		// 反正lgrv1我发不出去文件，就胡乱写吧...
 		if (!seg.file_id) throw new Error('文件消息必须有 file_id')
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'file',
 			data: {
 				file_name: seg.name,
-				url: seg.url,
+				url,
 				file_id: seg.file_id,
 				file_hash: undefined as any,
 			},
@@ -529,6 +534,15 @@ export default class LagrangeOneBot
 					uploader: await this.getMemberFromGroup(
 						file.uploader,
 						groupId,
+					),
+					resource: createGroupFileResourceData(
+						{
+							groupId,
+							fileId: file.file_id,
+							fileName: file.file_name,
+							appendFileName: false,
+						},
+						this.name,
 					),
 				})),
 			),

@@ -1,65 +1,56 @@
 <script setup lang="ts">
 import { VideoSeg } from '@renderer/function/model/segs'
+import { shallowRef } from 'vue'
 
 const { seg } = defineProps<{
 	seg: VideoSeg
 }>()
 
-const timeoutMs = 10_000
+/**
+ * 资源就绪后可直接使用的地址
+ */
+const sourceUrl = shallowRef('')
 
-let refreshButStillFailed = false
-
-async function canLoaded(): Promise<boolean> {
-	return new Promise((resolve, reject) => {
-		const v = document.createElement('video')
-		v.preload = 'auto'
-		v.muted = true
-
-		let settled = false
-		const finish = (fn: () => void) => {
-			if (settled) return
-			settled = true
-			clearTimeout(timer)
-			v.onloadedmetadata = v.onloadeddata = v.onerror = null
-			v.removeAttribute('src')
-			v.load() // 中止请求、释放解码器
-			fn()
+/**
+ * 解析资源地址，资源未就绪时先触发加载
+ * @returns 可用的资源地址，失败返回 undefined
+ */
+async function resolveUrl(): Promise<string | undefined> {
+	const resource = seg.resource
+	if (!resource) return undefined
+	if (resource.state !== 'ok') {
+		try {
+			await resource.loading()
+		} catch {
+			return undefined
 		}
-		const timer = setTimeout(() => finish(() => resolve(false)), timeoutMs)
-
-		v.onloadeddata = () => {
-			finish(() => resolve(true))
-		}
-		v.onerror = () => {
-			const err = v.error // 同理，cleanup 后可能变 null
-			finish(() => reject(err ?? new Error('video load failed')))
-		}
-
-		v.src = seg.url
-		v.load()
-	})
+	}
+	if (resource.state !== 'ok') return undefined
+	return resource.url
 }
 
-let refreshLock = false
-
-async function refreshResource() {
-	if (refreshButStillFailed) return
-
-	if (refreshLock) return
-	refreshLock = true
-
-	await seg.refreshResource()
-
-	refreshButStillFailed = await canLoaded()
-	refreshLock = false
+async function init() {
+	const url = await resolveUrl()
+	if (url) sourceUrl.value = url
 }
+
+void init()
 </script>
 
 <template>
 	<div class="msg-video" :class="{ 'msg-inline': seg.inline }">
-		<video playsinline controls muted autoplay @error="refreshResource">
-			<source :src="seg.url" type="video/mp4" />
+		<video
+			v-if="sourceUrl"
+			:src="sourceUrl"
+			playsinline
+			controls
+			muted
+			autoplay
+		>
 			现在还有不支持 video tag 的浏览器吗？
 		</video>
+		<template v-else>
+			{{ $t('视频加载中') }}
+		</template>
 	</div>
 </template>

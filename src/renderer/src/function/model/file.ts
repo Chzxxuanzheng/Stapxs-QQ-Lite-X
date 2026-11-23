@@ -11,6 +11,7 @@ import { shallowRef, ShallowRef } from 'vue'
 import {
 	GroupFileData,
 	GroupFolderData,
+	Resource,
 } from '@renderer/function/adapter/interface'
 import { popInfo } from '@renderer/function/base'
 import useRuntimeData from '@renderer/state/runtimeData'
@@ -19,10 +20,11 @@ import { GroupSession } from '@renderer/function/model/session'
 import { Member } from '@renderer/function/model/user'
 import { urlDownload } from '@renderer/function/utils/baseUtil'
 import { getSizeFromBytes } from '@renderer/function/utils/systemUtil'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 export class GroupFile {
 	type: string = 'file'
-
+	resource: Resource
 	group: GroupSession
 	id: string
 	_name: Name
@@ -31,7 +33,6 @@ export class GroupFile {
 	deadTime?: number
 	creator: Member
 	createTime?: Time
-	url?: string
 	folder?: GroupFileFolder
 
 	constructor(
@@ -44,6 +45,7 @@ export class GroupFile {
 		this.size = data.size
 		this.downloadTimes = data.download_times
 		this.folder = folder
+		this.resource = ResourceManager.parse(data.resource)
 		if (data.dead_time) this.deadTime = data.dead_time
 		this.creator = group.getUserFromData(data.uploader)
 		if (data.upload_time) this.createTime = new Time(data.upload_time)
@@ -55,31 +57,17 @@ export class GroupFile {
 	 * @returns 文件是否下载成功
 	 */
 	async download(): Promise<boolean> {
-		if (!this.url) await this.getUrl()
-		if (!this.url) return false
+		if (this.resource.state !== 'ok') await this.resource.loading()
 
-		urlDownload(this.url)
-
-		return true
-	}
-
-	/**
-	 * 获取url
-	 * @returns 获取url是否成功
-	 */
-	async getUrl() {
 		const { $t } = app.config.globalProperties
-		const runtimeData = useRuntimeData()
-		if (!runtimeData.nowAdapter) return
 
-		const data = await runtimeData.nowAdapter.getGroupFileUrl!(this)
-
-		if (!data) {
+		if (this.resource.state !== 'ok') {
 			popInfo.error($t('获取下载连接失败'))
 			return false
 		}
 
-		this.url = data
+		urlDownload(this.resource.url)
+
 		return true
 	}
 

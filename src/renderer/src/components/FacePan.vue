@@ -183,6 +183,7 @@ import { vTooltip } from '@renderer/function/utils/vcmd'
 import useRuntimeData from '@renderer/state/runtimeData'
 import useCustomFaceStore from '@renderer/state/customFace'
 import { useLocalStorage } from '@renderer/function/composable/useLocalStorage.js'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 const emit = defineEmits<{
 	sendMsg: []
@@ -273,7 +274,14 @@ function addBaseFace(id: string) {
 function addImgFace(url: string) {
 	// 记录最近使用的表情
 	recordRecentEmoji(recentCustomFacesId, url)
-	addSpecialSeg(new ImgSeg(url, true))
+	addSpecialSeg(
+		new ImgSeg({
+			type: 'image',
+			resource: ResourceManager.createData(url),
+			isFace: true,
+			summary: '[动画表情]',
+		}),
+	)
 	// 直接发送表情
 	if (runtimeData.sysConfig.send_face) {
 		emit('sendMsg')

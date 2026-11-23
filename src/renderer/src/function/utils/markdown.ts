@@ -39,7 +39,7 @@ import type {
 	TextSegData,
 	ThematicBreakSegData,
 } from '@renderer/function/adapter/interface'
-import { Resource } from '@renderer/function/model/resource'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 const mdastOptions: Options = {
 	extensions: [gfmTable(), gfmStrikethrough({ singleTilde: false })],
@@ -182,7 +182,7 @@ export const defaultMdParser = {
 		const url = node.url ?? ''
 		const seg: ImgSegData = {
 			type: 'image',
-			url: Resource.fromUrl(url),
+			resource: ResourceManager.createData(url),
 			isFace: false,
 		}
 		if (node.alt) seg.summary = node.alt

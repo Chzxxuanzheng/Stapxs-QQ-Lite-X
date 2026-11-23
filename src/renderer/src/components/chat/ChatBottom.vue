@@ -67,7 +67,7 @@
 						<div class="img">
 							<img
 								v-if="info.state === 'done'"
-								:src="info.dataurl!"
+								:src="getObjUrl(info.blob!)"
 								:alt="`[SQ:${info.id}]`"
 							/>
 							<span v-else-if="info.state === 'compressing'">
@@ -645,8 +645,11 @@ async function editImg(key: string) {
 	if (!img) return
 	if (img.state !== 'done') return
 	if (!viewer?.value) return
-	const dataurl = await viewer.value.edit(img.dataurl!)
-	img.dataurl = dataurl
+	img.blob = await viewer.value.edit(img.blob!)
+}
+
+function getObjUrl(blob: Blob) {
+	return URL.createObjectURL(blob)
 }
 //#endregion
 

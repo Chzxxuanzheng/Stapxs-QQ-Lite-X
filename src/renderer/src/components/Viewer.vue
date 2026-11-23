@@ -82,7 +82,7 @@
 							/>
 							<hr />
 							<font-awesome-icon
-								v-if="runtimeData.tags.canCors"
+								v-if="canVisit"
 								:icon="['fas', 'pen-to-square']"
 								@click.stop="editImg"
 							/>
@@ -95,7 +95,7 @@
 								@click.stop="download"
 							/>
 							<font-awesome-icon
-								v-if="runtimeData.tags.canCors"
+								v-if="canVisit"
 								:icon="['fas', 'clipboard']"
 								@click.stop="copy"
 							/>
@@ -173,7 +173,7 @@
 					mode="out-in"
 					:name="`viewer-change-img-${changeViewerCssName}`"
 				>
-					<div :key="currentImg?.src">
+					<div :key="currentImgUrl">
 						<div v-if="loading" class="viewer loading cursor-exit">
 							<font-awesome-icon :icon="['fas', 'spinner']" />
 							{{ $t('加载ing') }}
@@ -225,9 +225,9 @@
 							</div>
 							<img
 								v-show="!edit"
-								:key="currentImg?.src"
+								:key="currentImgUrl"
 								:class="getImgCursorClassByTool()"
-								:src="currentImg?.src"
+								:src="currentImgUrl"
 								:style="{
 									'--x': modify.x + 'px',
 									'--y': modify.y + 'px',
@@ -283,13 +283,13 @@ import { popInfo } from '@renderer/function/base'
 import { useKeyboard } from '@renderer/function/composable/useKeyboard'
 import { useViewportUnits } from '@renderer/function/composable/useViewportUnits'
 import { mousemoveMask } from '@renderer/function/input'
+import ResourceManager from '@renderer/function/model/resource'
 import { Img } from '@renderer/function/model/img'
 import { downloadFile } from '@renderer/function/utils/appUtil'
 import { getCm } from '@renderer/function/utils/baseUtil'
 import { copyToClipboard } from '@renderer/function/utils/systemUtil'
 import { vEsc, vHide, vMove, VMoveOptions } from '@renderer/function/utils/vcmd'
 import { i18n } from '@renderer/main'
-import useRuntimeData from '@renderer/state/runtimeData'
 import {
 	computed,
 	shallowReactive,
@@ -299,7 +299,6 @@ import {
 } from 'vue'
 
 type EditToolType = 'hand' | 'pen' | 'rect'
-const runtimeData = useRuntimeData()
 
 const colorMap = {
 	red: '#F0534C',
@@ -315,6 +314,17 @@ const lineWidthList = [3, 5, 10, 15, 20]
 type Color = keyof typeof colorMap
 
 const currentImg = shallowRef<Img | undefined>()
+/**
+ * 当前图片资源是否可访问（可跨域读取）
+ */
+const canVisit = computed(() => {
+	const resource = currentImg.value?.resource
+	return resource?.state === 'ok' ? resource.canVisit : false
+})
+/**
+ * 当前图片实际可用的 url
+ */
+const currentImgUrl = shallowRef<string | undefined>()
 const modify = shallowReactive({
 	rotate: 0,
 	scale: 1,
@@ -343,7 +353,8 @@ const currentImgInfo = shallowRef<
 			height: number // 图片实际高度
 			dom: HTMLImageElement // 图片原始dom
 			editMode: true // 是否为编辑模式
-			editPromise: (data: string) => void // 编辑完成回调
+			originBlob: Blob // 编辑前的原始数据
+			editPromise: (blob: Blob) => void // 编辑完成回调
 	  }
 	| undefined
 >(undefined)
@@ -397,29 +408,33 @@ const $t = i18n.global.t
  */
 function open(img: Img) {
 	currentImg.value = toRaw(img)
-	init()
+	void init()
 }
 
 /**
  * 编辑一张图片
- * @param dataurl 图片url
- * @returns 编辑完成后的dataurl
+ * @param blob 图片数据
+ * @returns 编辑完成后的图片数据
  */
-async function editMode(dataurl: string): Promise<string> {
-	let r!: (dataurl: string) => void
-	const promise = new Promise<string>((resolve) => {
+async function editMode(blob: Blob): Promise<Blob> {
+	let r!: (blob: Blob) => void
+	const promise = new Promise<Blob>((resolve) => {
 		r = resolve
 	})
-	currentImg.value = new Img(dataurl)
+	const originResource = ResourceManager.create(blob)
+	const originUrl = originResource.url
+	currentImg.value = new Img(originResource)
+	currentImgUrl.value = originUrl
 
 	const img = new Image()
-	img.src = dataurl
+	img.src = originUrl
 	setTimeout(() => {
 		currentImgInfo.value = {
 			width: img.width,
 			height: img.height,
 			dom: img,
 			editMode: true,
+			originBlob: blob,
 			editPromise: r,
 		}
 		mouseMoveInfo.value = undefined
@@ -481,12 +496,28 @@ function stdFit() {
 /**
  * 初始化参数
  */
-function init() {
-	if (!currentImg.value) return
+async function init() {
+	const target = currentImg.value
+	if (!target) return
+	loading.value = true
+	mouseMoveInfo.value = undefined
+	currentImgUrl.value = undefined
+
+	// 新版的 Img 只持有 Resource，需要先等资源就绪再取 url
+	const resource = target.resource
+	if (resource.state !== 'ok') await resource.loading()
+	if (currentImg.value !== target) return
+	if (resource.state !== 'ok') {
+		loading.value = false
+		popInfo.error($t('加载图片失败'))
+		return
+	}
+	const url = resource.url
+	currentImgUrl.value = url
+
 	const img = new Image()
 	const loadFinish = () => {
-		if (!currentImg.value) return
-		if (currentImg.value.src !== img.src) return
+		if (currentImg.value !== target) return
 		loading.value = false
 		currentImgInfo.value = {
 			width: img.width,
@@ -497,11 +528,15 @@ function init() {
 
 		resetModify()
 	}
-	if (runtimeData.tags.canCors) img.crossOrigin = 'anonymous'
-	img.src = currentImg.value.src
+	const loadError = () => {
+		if (currentImg.value !== target) return
+		loading.value = false
+		popInfo.error($t('加载图片失败'))
+	}
+	if (resource.canVisit) img.crossOrigin = 'anonymous'
 	img.onload = loadFinish
-	loading.value = true
-	mouseMoveInfo.value = undefined
+	img.onerror = loadError
+	img.src = url
 }
 function closeClick() {
 	// 太容易误触了,干脆编辑模式禁止通过这样退出吧
@@ -515,6 +550,7 @@ function escClose() {
 function close() {
 	if (edit.value) editExit()
 	currentImg.value = undefined
+	currentImgUrl.value = undefined
 	forceShowButton.value = false
 }
 //#region == 顶部按钮 ===============================================
@@ -525,7 +561,7 @@ function nextImg() {
 	if (!next.value) return
 	changeViewerCssName.value = 'next'
 	currentImg.value = currentImg.value?.next
-	init()
+	void init()
 }
 /**
  * 上一张图片
@@ -534,13 +570,13 @@ function prevImg() {
 	if (!prev.value) return
 	changeViewerCssName.value = 'prev'
 	currentImg.value = currentImg.value?.prev
-	init()
+	void init()
 }
 /**
  * 下载图片
  */
 async function download() {
-	if (runtimeData.tags.canCors) {
+	if (canVisit.value) {
 		const data = await getBlob()
 		if (!data) {
 			popInfo.error($t('下载失败'))
@@ -553,9 +589,9 @@ async function download() {
 			() => undefined,
 		)
 	} else {
-		if (!currentImg.value) return
+		if (!currentImgUrl.value) return
 		downloadFile(
-			currentImg.value.src,
+			currentImgUrl.value,
 			'img.png',
 			() => undefined,
 			() => undefined,
@@ -656,24 +692,29 @@ function editExit() {
 	currentTool.value = 'hand'
 	editHistory = []
 
-	// 如果是编辑模式打开的图片，返回结果
+	// 如果是编辑模式打开的图片，返回原始数据
 	if (currentImgInfo.value?.editMode) {
-		currentImgInfo.value.editPromise(currentImg.value!.src!)
+		currentImgInfo.value.editPromise(currentImgInfo.value.originBlob)
 		close()
 	}
 }
 /**
  * 接受编辑结果
  */
-function editFinish() {
+async function editFinish() {
 	edit.value = false
 	currentTool.value = 'hand'
 	editHistory = []
 
 	// 如果是编辑模式打开的图片，返回结果
 	if (currentImgInfo.value?.editMode) {
-		const dataurl = canvas.value!.toDataURL('image/png')
-		currentImgInfo.value.editPromise(dataurl)
+		const info = currentImgInfo.value
+		const blob = await new Promise<Blob | null>((resolve) => {
+			const target = canvas.value
+			if (!target) return resolve(null)
+			target.toBlob(resolve, 'image/png')
+		})
+		info.editPromise(blob ?? info.originBlob)
 		close()
 	}
 }
@@ -1358,9 +1399,10 @@ async function copyBlob(blob?: Blob) {
 
 async function getBlob(): Promise<Blob | undefined> {
 	return new Promise((resolve) => {
-		let tmpUrl
+		let tmpUrl: string | undefined
 		if (edit.value) tmpUrl = canvas.value!.toDataURL('image/png')
-		else tmpUrl = currentImg.value?.src
+		else tmpUrl = currentImgUrl.value
+		if (!tmpUrl) return resolve(undefined)
 		const tmpImg = new Image()
 		const newCanvas = document.createElement('canvas')
 		const newCtx = newCanvas.getContext('2d')
@@ -1374,7 +1416,9 @@ async function getBlob(): Promise<Blob | undefined> {
 			newCanvas.height = currentImgInfo.value!.width
 		}
 
-		if (runtimeData.tags.canCors) tmpImg.crossOrigin = 'anonymous'
+		const resource = currentImg.value?.resource
+		if (resource?.state === 'ok' && resource.canVisit)
+			tmpImg.crossOrigin = 'anonymous'
 		tmpImg.src = tmpUrl
 		tmpImg.onload = () => {
 			newCtx.translate(newCanvas.width / 2, newCanvas.height / 2)

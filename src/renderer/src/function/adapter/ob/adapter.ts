@@ -1,6 +1,5 @@
 import { handleEvent } from '@renderer/function/event'
 import { Msg } from '@renderer/function/model/msg'
-import { Resource } from '@renderer/function/model/resource'
 import {
 	AtAllSeg,
 	AtSeg,
@@ -62,6 +61,8 @@ import type {
 	PokeEventData,
 	RecallEventData,
 	ReplySegData,
+	Resource,
+	ResourceData,
 	SegData,
 	SessionData,
 	TextSegData,
@@ -118,6 +119,11 @@ import {
 } from '@renderer/function/adapter/ob/utils'
 import { logger } from '@renderer/function/base'
 import Emoji from '@renderer/function/model/emoji'
+import ResourceManager from '@renderer/function/model/resource'
+import {
+	createResource,
+	getResourceUrl,
+} from '@renderer/function/adapter/ob/resource'
 import { parseMarkdown } from '@renderer/function/utils/markdown'
 import z from 'zod'
 
@@ -307,6 +313,54 @@ export class OneBotAdapter implements AdapterInterface {
 			name: data.data.app_name,
 			version: data.data.app_version,
 		}
+	}
+
+	/**
+	 * 获取资源实例
+	 * @param data 资源数据
+	 */
+	getResource(data: ResourceData): Resource | undefined {
+		try {
+			return createResource(data, this)
+		} catch {
+			return undefined
+		}
+	}
+
+	/**
+	 * 获取临时资源地址
+	 * @param _id 资源 ID
+	 */
+	async getResourceTempUrl(_id: string): Promise<string | undefined> {
+		return undefined
+	}
+
+	/**
+	 * 获取群文件下载地址
+	 * @param _groupId 群号
+	 * @param _fileId 文件 ID
+	 */
+	async getGroupFileDownloadUrl(
+		_groupId: number,
+		_fileId: string,
+	): Promise<string | undefined> {
+		return undefined
+	}
+
+	/**
+	 * 获取私聊文件下载地址
+	 * @param _userId 用户 ID
+	 * @param _fileId 文件 ID
+	 * @param _fileHash 文件哈希
+	 * @param _isSelfSend 是否为自己发送
+	 */
+	async getPrivateFileDownloadUrl(
+		_userId: number,
+		_fileId: string,
+		_fileHash: string,
+		_isSelfSend: boolean,
+	): Promise<string | undefined> {
+		return undefined
 	}
 	//#endregion
 
@@ -641,7 +695,7 @@ export class OneBotAdapter implements AdapterInterface {
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 				isFace: false,
 			},
 		]
@@ -656,7 +710,7 @@ export class OneBotAdapter implements AdapterInterface {
 			return [
 				{
 					type: 'image',
-					url: Resource.fromUrl(emoji.superValue),
+					resource: ResourceManager.createData(emoji.superValue),
 					isFace: true,
 					isLottie: true,
 					width: 300,
@@ -693,8 +747,7 @@ export class OneBotAdapter implements AdapterInterface {
 		return [
 			{
 				type: 'video',
-				file: data.data.file,
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 			},
 		]
 	}
@@ -753,7 +806,7 @@ export class OneBotAdapter implements AdapterInterface {
 				const size = imageSizeRe.exec(node.alt ?? '')
 				const seg: ImgSegData = {
 					type: 'image',
-					url: Resource.fromUrl(url),
+					resource: ResourceManager.createData(url),
 					isFace: false,
 				}
 				if (size) {
@@ -914,11 +967,12 @@ export class OneBotAdapter implements AdapterInterface {
 	): Promise<ObSeg<'image', unknown> | ObSeg<'face', unknown>> {
 		const superFace = this.getSuperFace(seg)
 		if (superFace) return superFace
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'image',
 			data: {
-				url: seg.rawUrl,
-				file: seg.rawUrl,
+				url,
+				file: url,
 			},
 		}
 	}
@@ -947,11 +1001,12 @@ export class OneBotAdapter implements AdapterInterface {
 		}
 	}
 	async videoSerializer(seg: VideoSeg): Promise<ObVideoSeg> {
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'video',
 			data: {
-				file: seg.rawUrl,
-				url: seg.rawUrl,
+				file: url,
+				url,
 			},
 		}
 	}
@@ -1403,6 +1458,13 @@ export class OneBotAdapter implements AdapterInterface {
 		const result = {}
 		result[this.name] = data
 		return result
+	}
+	/**
+	 * 从资源中获取可发送的地址
+	 * @param resource 资源
+	 */
+	protected getUrlFromResource(resource: Resource): Promise<string> {
+		return getResourceUrl(resource, $t('获取下载连接失败'))
 	}
 
 	protected isDelete(_: ObMsg): boolean {

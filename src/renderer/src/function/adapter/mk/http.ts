@@ -126,6 +126,7 @@ export class MilkyHttp {
 		return await this.request({
 			path,
 			body: data,
+			timeout: 10 * 1000,
 		})
 	}
 

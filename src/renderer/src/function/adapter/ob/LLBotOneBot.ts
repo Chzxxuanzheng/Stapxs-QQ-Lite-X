@@ -1,6 +1,5 @@
 import { GroupFile, GroupFileFolder } from '@renderer/function/model/file'
 import { Msg } from '@renderer/function/model/msg'
-import { Resource } from '@renderer/function/model/resource'
 import {
 	FaceSeg,
 	FileSeg,
@@ -27,6 +26,7 @@ import {
 	MessageEventData,
 	MsgData,
 	PokeEventData,
+	ResourceData,
 	ResponseEventData,
 	UserData,
 } from '@renderer/function/adapter/interface'
@@ -68,6 +68,13 @@ import type {
 	RkeyType,
 } from '@renderer/function/adapter/ob/type'
 import Emoji from '@renderer/function/model/emoji'
+import ResourceManager from '@renderer/function/model/resource'
+import useRuntimeData from '@renderer/state/runtimeData'
+import {
+	createGroupFileResourceData,
+	createPrivateFileResourceData,
+	createRkeyResourceData,
+} from '@renderer/function/adapter/ob/resource'
 
 export default class LLBTOneBot extends OneBotAdapter {
 	override name = 'LuckyLillia OneBot' as AdapterName
@@ -369,7 +376,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 	 * @param id 资源id
 	 */
 	@api
-	async getResource(id: string): Promise<string | undefined> {
+	async getResourceTempUrl(id: string): Promise<string | undefined> {
 		const [type, url] = id.split('|||') as [RkeyType, string]
 		const rkey = await this.getRkey(type)
 		if (!rkey) return url
@@ -420,16 +427,36 @@ export default class LLBTOneBot extends OneBotAdapter {
 	}
 
 	@api
-	async getGroupFileUrl(file: GroupFile): Promise<string | undefined> {
+	async getGroupFileDownloadUrl(
+		groupId: number,
+		fileId: string,
+	): Promise<string | undefined> {
 		const data: LlbotObGetGroupFileUrl = await this.connector.send(
 			'get_group_file_url',
 			{
-				group_id: file.group.id,
-				file_id: file.id,
+				group_id: groupId,
+				file_id: fileId,
 			},
 		)
 
-		return `${data.data.url}${file.name}`
+		return data.data.url
+	}
+
+	@api
+	async getPrivateFileDownloadUrl(
+		_userId: number,
+		fileId: string,
+		_fileHash: string,
+		_isSelfSend: boolean,
+	): Promise<string | undefined> {
+		const data: LlbotObGetGroupFileUrl = await this.connector.send(
+			'get_private_file_url',
+			{
+				file_id: fileId,
+			},
+		)
+
+		return data.data.url
 	}
 	/**
 	 * 发送文件到群里
@@ -564,7 +591,11 @@ export default class LLBTOneBot extends OneBotAdapter {
 		return [
 			{
 				type: 'image',
-				url: await this.createResource(data.data.url, type),
+				resource: createRkeyResourceData(
+					data.data.url,
+					type,
+					this.name,
+				),
 				isFace: data.data.subType === 7 || data.data.subType === 1,
 				summary: data.data.summary,
 			},
@@ -585,7 +616,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 			return [
 				{
 					type: 'image',
-					url: Resource.fromUrl(emoji.superValue),
+					resource: ResourceManager.createData(emoji.superValue),
 					isFace: true,
 					isLottie: true,
 					width: 300,
@@ -603,7 +634,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 		return [
 			{
 				type: 'image',
-				url: Resource.fromUrl(data.data.url),
+				resource: ResourceManager.createData(data.data.url),
 				isFace: true,
 				width: 300,
 				height: 300,
@@ -611,13 +642,51 @@ export default class LLBTOneBot extends OneBotAdapter {
 			},
 		]
 	}
-	async fileParser(data: LlbotObFileSeg, _?: ObMsg): Promise<FileSegData[]> {
+	async fileParser(
+		data: LlbotObFileSeg,
+		msg?: ObMsg,
+	): Promise<FileSegData[]> {
+		const fileName = data.data.file
+		let resource: ResourceData
+		if (msg?.message_type === 'group' && msg.group_id) {
+			resource = createGroupFileResourceData(
+				{
+					groupId: msg.group_id,
+					fileId: data.data.file_id,
+					fileName,
+				},
+				this.name,
+			)
+		} else if (msg?.message_type === 'private' && msg.user_id) {
+			const runtimeData = useRuntimeData()
+			const senderId = (msg.sender as { user_id?: number }).user_id
+			resource = createPrivateFileResourceData(
+				{
+					userId: msg.user_id,
+					fileId: data.data.file_id,
+					fileHash: '',
+					fileName,
+					isSelfSend:
+						senderId?.toString() === runtimeData.loginInfo?.uin,
+					appendFileName: false,
+					fallbackUrl: data.data.url
+						? `${data.data.url}${data.data.file}`
+						: undefined,
+				},
+				this.name,
+			)
+		} else {
+			resource = ResourceManager.createData(
+				`${data.data.url}${data.data.file}`,
+			)
+		}
+
 		return [
 			{
 				type: 'file',
-				name: data.data.file,
+				name: fileName,
 				size: Number(data.data.file_size),
-				url: `${data.data.url}${data.data.file}`,
+				resource,
 				file_id: data.data.file_id,
 			},
 		]
@@ -650,11 +719,12 @@ export default class LLBTOneBot extends OneBotAdapter {
 					sub_type: 3,
 				},
 			}
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'image',
 			data: {
-				file: seg.url,
-				url: seg.url,
+				file: url,
+				url,
 				summary: seg.summary,
 				subType: seg.isFace ? 7 : 0,
 				file_size: undefined as any,
@@ -681,11 +751,12 @@ export default class LLBTOneBot extends OneBotAdapter {
 	}
 	async fileSerializer(seg: FileSeg): Promise<LlbotObFileSeg> {
 		if (!seg.file_id) throw new Error('文件消息必须有 file_id')
+		const url = await this.getUrlFromResource(seg.resource)
 		return {
 			type: 'file',
 			data: {
 				file: seg.name,
-				url: seg.url,
+				url,
 				file_size: String(seg.size),
 				file_id: seg.file_id,
 				name: seg.name,
@@ -850,6 +921,14 @@ export default class LLBTOneBot extends OneBotAdapter {
 						file.uploader,
 						groupId,
 					),
+					resource: createGroupFileResourceData(
+						{
+							groupId,
+							fileId: file.file_id,
+							fileName: file.file_name,
+						},
+						this.name,
+					),
 				})),
 			),
 			folders: await Promise.all(
@@ -897,32 +976,5 @@ export default class LLBTOneBot extends OneBotAdapter {
 			type === 'GROUP' ? data.data.group_key : data.data.private_key
 		this.rkeyCache[type] = { value: rkey, time: Date.now() }
 		return rkey
-	}
-
-	private async createResource(
-		url: string,
-		type: RkeyType,
-	): Promise<Resource> {
-		let baseUrl: string
-		try {
-			const u = new URL(url)
-			u.searchParams.delete('rkey')
-			baseUrl = u.toString()
-		} catch {
-			// 回退方案：使用正则在不能用 URL 的情况下处理
-			baseUrl = url.replace(/([?&])rkey=[^&]*(&?)/, (_, sep, tail) =>
-				tail ? sep : '',
-			)
-		}
-		const id = `${type}|||${baseUrl}`
-		let resUrl: string
-		const rkey = await this.getRkey(type)
-		if (rkey) {
-			const sep = baseUrl.includes('?') ? '&' : '?'
-			resUrl = `${baseUrl}${sep}rkey=${rkey}`
-		} else {
-			resUrl = url // 无法获取 rkey，使用原始 url
-		}
-		return Resource.fromUrl(resUrl, id)
 	}
 }

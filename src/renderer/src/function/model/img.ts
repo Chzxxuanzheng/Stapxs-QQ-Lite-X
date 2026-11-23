@@ -6,22 +6,21 @@
  * @Description: 图片节点，主用给图片预览器使用
  */
 
+import { Resource } from '@root/src/renderer/src/function/adapter/interface'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 import { shallowRef } from 'vue'
-import { Resource } from '@renderer/function/model/resource'
 
 export class Img {
-	_src: Resource
 	readonly _prev = shallowRef<Img | undefined>()
 	readonly _next = shallowRef<Img | undefined>()
-	constructor(src: string | Resource) {
-		if (typeof src === 'string') this._src = Resource.fromUrl(src)
-		else this._src = src
+	readonly resource: Resource
+	constructor(resource: string | Resource | Blob) {
+		if (typeof resource === 'string')
+			this.resource = ResourceManager.create(resource)
+		else if (resource instanceof Blob)
+			this.resource = ResourceManager.create(resource)
+		else this.resource = resource
 	}
-
-	get src(): string {
-		return this._src.url
-	}
-
 	/**
 	 * 删除图片
 	 */
