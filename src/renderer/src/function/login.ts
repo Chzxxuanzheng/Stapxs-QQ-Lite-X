@@ -202,22 +202,24 @@ async function preCheck(
 	const host = adapter.getHost(url)
 
 	// 公网检测
-	const publicCheck = await isPublicHost(host)
-	if (token === '' && publicCheck) {
-		popBox({
-			title: $t('谨慎地拒绝公网无token登陆'),
-			svg: 'triangle-exclamation',
-			comp: WhyNeedToken,
-			props: { host: publicCheck },
-			allowAutoClose: false,
-			button: [
-				{
-					master: true,
-					text: $t('知道了'),
-				},
-			],
-		})
-		return $t('谨慎地拒绝公网无token登陆')
+	if (token === '') {
+		const publicCheck = await isPublicHost(host)
+		if (publicCheck) {
+			popBox({
+				title: $t('谨慎地拒绝公网无token登陆'),
+				svg: 'triangle-exclamation',
+				comp: WhyNeedToken,
+				props: { host: publicCheck },
+				allowAutoClose: false,
+				button: [
+					{
+						master: true,
+						text: $t('知道了'),
+					},
+				],
+			})
+			return $t('谨慎地拒绝公网无token登陆')
+		}
 	}
 
 	// https http兼容测试
