@@ -23,6 +23,7 @@ import type {
 	PokeEventData,
 	LeaveEventData,
 	ImplInfo,
+	StickerData,
 } from '@renderer/function/adapter/interface'
 import { OneBotAdapter, api } from '@renderer/function/adapter/ob/adapter'
 import type {
@@ -212,13 +213,20 @@ export default class LagrangeOneBot
 		)
 	}
 	@api
-	async getCustomFace(): Promise<string[] | undefined> {
+	async getCustomSticker(): Promise<StickerData[] | undefined> {
 		const data: LgrObGetCustomFace = await this.connector.send(
 			'fetch_custom_face',
 			{},
 		)
 
+		if (!data?.data) return undefined
 		return data.data
+			.filter((url): url is string => typeof url === 'string' && !!url)
+			.map((url) => ({
+				id: url,
+				resource: ResourceManager.createData(url),
+				name: '[动画表情]',
+			}))
 	}
 	//#endregion
 	//#region == 消息相关 ======================

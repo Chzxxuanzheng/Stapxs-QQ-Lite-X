@@ -145,7 +145,7 @@ export interface AdapterInterface {
 	 * 获取用户自定义表情
 	 * @returns 表情图片地址列表；undefined 表示加载失败
 	 */
-	getCustomFace?(): Promise<string[] | undefined>
+	getCustomSticker?(): Promise<StickerData[] | undefined>
 	/**
 	 * 获取资源实例
 	 * @param id 资源 ID
@@ -792,5 +792,13 @@ export type Resource = {
 export type ResourceData = {
 	adapter?: AdapterName
 	info: Record<string, any>
+}
+
+export interface StickerData {
+	id: string
+	resource: ResourceData
+	name: string
+	width?: number
+	height?: number
 }
 //#endregion

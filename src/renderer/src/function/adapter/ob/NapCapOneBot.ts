@@ -26,6 +26,7 @@ import {
 	PokeEventData,
 	ResourceData,
 	ResponseEventData,
+	StickerData,
 	UserData,
 } from '@renderer/function/adapter/interface'
 import { api, OneBotAdapter } from '@renderer/function/adapter/ob/adapter'
@@ -238,13 +239,20 @@ export default class NapCapOneBot extends OneBotAdapter {
 		)
 	}
 	@api
-	async getCustomFace(): Promise<string[] | undefined> {
+	async getCustomSticker(): Promise<StickerData[] | undefined> {
 		const data: NcObFetchCustomFace = await this.connector.send(
 			'fetch_custom_face',
 			{ count: 500 },
 		)
 
+		if (!data?.data) return undefined
 		return data.data
+			.filter((url): url is string => typeof url === 'string' && !!url)
+			.map((url) => ({
+				id: url,
+				resource: ResourceManager.createData(url),
+				name: '[动画表情]',
+			}))
 	}
 	//#endregion
 	//#region == 消息相关 ======================

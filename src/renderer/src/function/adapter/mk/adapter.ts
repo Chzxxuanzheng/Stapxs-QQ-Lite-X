@@ -49,6 +49,7 @@ import {
 	AdapterName,
 	type Resource,
 	type ResourceData,
+	StickerData,
 } from '@renderer/function/adapter/interface'
 
 import { handleEvent } from '@renderer/function/event'
@@ -288,7 +289,7 @@ export class MilkyAdapter implements AdapterInterface {
 
 		// 根据协议段版本禁用不支持的API
 		if (versionCompare(version, '1.1') === -1) {
-			this.getCustomFace = undefined as any
+			this.getCustomSticker = undefined as any
 			this.setNickname = undefined as any
 			this.setSign = undefined as any
 			this.segParsers['face'] = this.v1FaceParser.bind(this)
@@ -509,9 +510,15 @@ export class MilkyAdapter implements AdapterInterface {
 	 * @param userId
 	 */
 	@api
-	async getCustomFace(): Promise<string[] | undefined> {
+	async getCustomSticker(): Promise<StickerData[] | undefined> {
 		const data = await this.callApi('GetCustomFaceUrlList', {})
-		return data?.urls ?? undefined
+		return (
+			data?.urls.map((i) => ({
+				id: i,
+				resource: ResourceManager.createData(i),
+				name: '[动画表情]',
+			})) ?? undefined
+		)
 	}
 	//#endregion
 

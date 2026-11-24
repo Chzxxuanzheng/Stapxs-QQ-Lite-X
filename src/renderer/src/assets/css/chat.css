@@ -1410,17 +1410,18 @@ input {
     width: 100%;
 }
 
-.face {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+.system-face-bar > .emoji,
+.system-face-bar > .sticker {
+	display: grid;
 }
 
-.custom-face-bar .face {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+.system-face-bar > .emoji{
+	grid-template-columns: repeat(6,minmax(0,1fr));
 }
 
-.face > div {
+.system-face-bar > .emoji > span {
     border-radius: 100%;
+	background-color: var(--color-card-2);
     cursor: pointer;
     height: 40px;
     width: 40px;
@@ -1430,14 +1431,18 @@ input {
     justify-content: center;
 }
 
-.face > div > .emoji-face {
+.system-face-bar > .emoji > span > .emoji-face {
     display: block;
     margin: 7.5px;
     height: 20px;
     width: 20px;
 }
 
-.face > span {
+.system-face-bar > .sticker{
+	grid-template-columns: repeat(4,minmax(0,1fr));
+}
+
+.system-face-bar > .sticker > span {
     cursor: pointer;
     width: 60px;
     height: 60px;
@@ -1447,7 +1452,7 @@ input {
     margin: 2px;
 }
 
-.face > span > img {
+.system-face-bar > .sticker > span > img {
     background: var(--color-card-2);
     max-height: 100%;
     max-width: 100%;
