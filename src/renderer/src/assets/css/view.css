@@ -470,7 +470,6 @@ textarea:focus {
     transition:
         background 0.3s,
         color 0.3s;
-    background: var(--color-card-2);
     color: var(--color-font);
     pointer-events: none;
     border-radius: 7px;

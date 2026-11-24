@@ -140,7 +140,9 @@ export default class LagrangeOneBot
 		if (!this.friendListCache) await this.getFriendList()
 		const baseInfo = this.friendListCache?.find((f) => f.id === userId)
 		const out = this.buildUnknownUser(user.user_id, user.nickname)
-		out.avatar = user.avatar || out.avatar
+		out.avatar = user.avatar
+			? ResourceManager.createData(user.avatar)
+			: out.avatar
 		out.remark = baseInfo?.remark
 		out.longNick = user.sign === '' ? undefined : user.sign
 		out.regTime = user.RegisterTime

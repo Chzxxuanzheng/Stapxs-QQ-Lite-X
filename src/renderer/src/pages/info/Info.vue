@@ -9,7 +9,7 @@
 	<div class="chat-info-pan">
 		<div :class="'chat-info-base ' + chat.type">
 			<div>
-				<img :src="chat.avatar" :alt="chat.showName" />
+				<Avatar :resource="chat.avatar" :id="chat.id" />
 				<div>
 					<a>{{ chat.showName }}</a>
 					<span>{{ chat.id }}</span>
@@ -84,11 +84,11 @@
 								:key="'chatinfomlist-' + member.user_id"
 								class="edit"
 							>
-								<img
-									alt="nk"
-									loading="lazy"
-									:src="member.avatar"
+								<Avatar
+									:resource="member.avatar"
+									:id="chat.id"
 								/>
+
 								<div>
 									<a @click="startChat(member)">{{
 										member.name
@@ -189,7 +189,10 @@
 			class="ss-card user-config show"
 		>
 			<div>
-				<img alt="nk" :src="configMember.avatar" />
+				<Avatar
+					:resource="configMember.avatar"
+					:id="configMember.name"
+				/>
 				<div>
 					<a>{{ configMember.name }}</a>
 					<span>{{ configMember.user_id }}</span>
@@ -301,6 +304,7 @@ import {
 	watchEffect,
 } from 'vue'
 import FileInfo from '@renderer/pages/info/FileInfo.vue'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const { chat } = defineProps<{
 	chat: Session

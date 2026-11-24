@@ -15,7 +15,7 @@
 		@mouseleave="hoverEnd()"
 	>
 		<div class="info">
-			<img :src="session.avatar" :alt="session.showName" />
+			<avatar :resource="session.avatar" :id="session.id" />
 			<div class="info">
 				<p>
 					{{ session.showName }}
@@ -61,6 +61,7 @@ import app from '@renderer/main'
 import Info from '@renderer/pages/info/Info.vue'
 import { computed, shallowRef } from 'vue'
 import useRuntimeData from '@renderer/state/runtimeData'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const runtimeData = useRuntimeData()
 

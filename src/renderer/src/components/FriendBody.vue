@@ -23,12 +23,11 @@
 			v-else-if="data.id == '-10001'"
 			:icon="['fas', 'user-group']"
 		/>
-		<img
+		<Avatar
 			v-else
-			loading="lazy"
 			:title="data.showName"
-			:alt="data.showName"
-			:src="data.avatar"
+			:resource="data.avatar"
+			:id="data.id"
 		/>
 		<div>
 			<div>
@@ -93,6 +92,7 @@ import { vOverflowHide } from '@renderer/function/utils/vcmd'
 import BoxTag from '@renderer/components/BoxTag.vue'
 import { friendMenuInfo } from '@renderer/function/utils/contextMenu'
 import useRuntimeData from '@renderer/state/runtimeData'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const {
 	data,

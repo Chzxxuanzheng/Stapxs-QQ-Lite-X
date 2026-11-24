@@ -21,14 +21,13 @@
 			'without-avatar': config.withoutAvatar,
 		}"
 	>
-		<img
+		<Avatar
 			v-if="direction === 'left'"
 			v-hide="!config.showAvatar"
 			v-user-tooltip="() => msg.sender"
 			v-menu.prevent="(event) => config.userMenu(event, msg.sender)"
-			class="avatar"
-			:src="msg.sender.avatar"
-			:alt="msg.sender.name"
+			:resource="msg.sender.avatar"
+			:id="msg.sender.name"
 			@dblclick="emit('senderDoubleClick', msg.sender)"
 		/>
 		<div v-if="direction === 'right'" class="message-space" />
@@ -107,14 +106,13 @@
 				</div>
 			</div>
 		</div>
-		<img
+		<Avatar
 			v-if="direction === 'right'"
 			v-hide="!config.showAvatar"
-			v-menu.prevent="(event) => config.userMenu(event, msg.sender)"
 			v-user-tooltip="() => msg.sender"
-			class="avatar"
-			:src="msg.sender.avatar"
-			:alt="msg.sender.name"
+			v-menu.prevent="(event) => config.userMenu(event, msg.sender)"
+			:resource="msg.sender.avatar"
+			:id="msg.sender.name"
 			@dblclick="emit('senderDoubleClick', msg.sender)"
 		/>
 		<div
@@ -189,6 +187,7 @@ import useMsgsConfigState, {
 } from '@renderer/function/composable/scopedState/msgsConfig'
 import { MultiselectState } from '@renderer/function/composable/scopedState/multiselect'
 import UserName from '@renderer/components/UserName.vue'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const {
 	msg,

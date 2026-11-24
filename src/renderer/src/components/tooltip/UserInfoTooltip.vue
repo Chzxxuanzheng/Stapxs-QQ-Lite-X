@@ -19,7 +19,7 @@
 		<!-- 群成员 -->
 		<template v-if="userInfo instanceof Member">
 			<div>
-				<img :src="userInfo.avatar" :alt="userInfo.name" />
+				<Avatar :resource="userInfo.avatar" :id="userInfo.name" />
 				<div>
 					<span name="id">{{ userInfo.user_id }}</span>
 					<UserName :user="userInfo" />
@@ -64,7 +64,7 @@
 		<!-- 好友 -->
 		<template v-else>
 			<div>
-				<img :src="userInfo.avatar" :alt="userInfo.name" />
+				<Avatar :resource="userInfo.avatar" :id="userInfo.name" />
 				<div>
 					<span name="id">{{ userInfo.user_id }}</span>
 					<div>
@@ -81,6 +81,7 @@
 
 <script setup lang="ts">
 import { User, Member } from '@renderer/function/model/user'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 import UserName from '@root/src/renderer/src/components/UserName.vue'
 
 const { user: userProp } = defineProps<{

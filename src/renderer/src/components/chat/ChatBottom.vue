@@ -160,7 +160,11 @@
 					:class="{ selected: atSelected === id }"
 					@click="choiceAt(id)"
 				>
-					<img :src="atUser.avatar" :alt="atUser.name" />
+					<Avatar
+						:resource="atUser.avatar"
+						:id="atUser.name"
+						:title="atUser.name"
+					/>
 					<UserName
 						:user="atUser"
 						:order="['name', 'svg', 'title']"
@@ -257,6 +261,7 @@ import { useFrame } from '@renderer/function/composable/useFrame'
 import { useResizeObserver } from '@renderer/function/composable/useResizeObserver'
 import UserName from '@root/src/renderer/src/components/UserName.vue'
 import ImportantMsgsPan from '@root/src/renderer/src/components/ImportantMsgsPan.vue'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const viewer = useViewer()
 

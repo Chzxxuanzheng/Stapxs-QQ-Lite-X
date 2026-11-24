@@ -8,21 +8,24 @@
  *               增加用户相关模型，而非仅局限于发送者
  */
 
-import { MemberData, UserData } from '@renderer/function/adapter/interface'
+import {
+	MemberData,
+	Resource,
+	UserData,
+} from '@renderer/function/adapter/interface'
 import app from '@renderer/main'
 import { Gender, Role } from '@renderer/function/adapter/enmu'
 import { Name, Time } from '@renderer/function/model/data'
-import { ProxyUrl } from '@renderer/function/model/proxyUrl'
 import { UserSession } from '@renderer/function/model/session'
-import { shallowRef, type ShallowRef } from 'vue'
 import useRuntimeData from '@renderer/state/runtimeData'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 /**
  * 信息不全,保底的
  */
 export class User {
 	user_id: string
-	_avatar: ShallowRef<ProxyUrl>
+	avatar?: Resource
 	_nickname: Name
 	_remark?: Name
 	_longNick?: Name
@@ -36,7 +39,7 @@ export class User {
 	}
 	constructor(data: UserData) {
 		this.user_id = data.id ?? '0'
-		this._avatar = shallowRef(new ProxyUrl(data.avatar))
+		if (data.avatar) this.avatar = ResourceManager.parse(data.avatar)
 		this._nickname = new Name(data.nickname)
 		if (data.remark) this._remark = new Name(data.remark)
 		if (data.longNick) this._longNick = new Name(data.longNick)
@@ -54,7 +57,8 @@ export class User {
 			this[key] = data[key]
 		}
 		if (data.id !== undefined) this.user_id = data.id
-		if (data.avatar !== undefined) this.avatar = data.avatar
+		if (data.avatar !== undefined)
+			this.avatar = ResourceManager.parse(data.avatar)
 	}
 
 	get nickname(): Name | undefined {
@@ -82,14 +86,6 @@ export class User {
 	set longNick(value: Name | string) {
 		if (value instanceof Name) this._longNick = value
 		else this._longNick = new Name(value)
-	}
-
-	get avatar(): string {
-		return this._avatar.value.url
-	}
-
-	set avatar(value: string | undefined) {
-		this._avatar.value = new ProxyUrl(value ?? '')
 	}
 
 	get name(): string {
@@ -122,7 +118,7 @@ export class User {
 	serializeData(): UserData {
 		return {
 			id: this.user_id,
-			avatar: this.avatar,
+			avatar: this.avatar?.serialize(),
 			nickname: this._nickname?.toString() ?? this.user_id.toString(),
 			regTime: this.regTime.time,
 			sex: this.sex,

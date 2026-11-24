@@ -11,9 +11,9 @@
 	<div class="opt-page">
 		<template v-if="runtimeData.selfInfo">
 			<div class="ss-card account-info">
-				<img
-					:src="runtimeData.selfInfo.avatar"
-					:alt="'[' + $t('头像') + ']'"
+				<avatar
+					:resource="runtimeData.selfInfo.avatar"
+					:id="runtimeData.selfInfo.name"
 				/>
 				<div>
 					<div>
@@ -93,6 +93,7 @@ import { i18n } from '@renderer/main'
 import useRuntimeData from '@renderer/state/runtimeData'
 import { computed, markRaw, shallowRef, watch } from 'vue'
 import { User } from '@renderer/function/model/user'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const runtimeData = useRuntimeData()
 

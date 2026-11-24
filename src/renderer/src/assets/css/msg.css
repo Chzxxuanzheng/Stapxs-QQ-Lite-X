@@ -29,21 +29,28 @@
     max-height: 40vh;
 }
 
-.message > img.avatar {
+.message > .avatar {
     width: 35px;
     height: 35px;
     border-radius: 7px;
 }
 
-.message.left > img.avatar {
+.message > svg.avatar {
+    width: 25px;
+    height: 25px;
+	padding: 5px;
+    border-radius: 7px;
+}
+
+.message.left > .avatar {
     margin: 10px 15px 0 0;
 }
 
-.message.right > img.avatar {
+.message.right > .avatar {
     margin: 10px 0 0 15px;
 }
 
-.without-avatar img.avatar {
+.without-avatar .avatar {
     display: none;
 }
 

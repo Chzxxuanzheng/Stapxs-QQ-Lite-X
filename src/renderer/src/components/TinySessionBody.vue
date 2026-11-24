@@ -22,11 +22,11 @@
 			:icon="['fas', session.icon]"
 			:style="{ '--color': session.color }"
 		/>
-		<img
+		<Avatar
 			v-else
-			loading="lazy"
 			:title="session.showName"
-			:src="session.avatar"
+			:resource="session.avatar"
+			:id="session.id"
 		/>
 		<div>
 			<p>
@@ -74,6 +74,7 @@ import { BubbleBox, SessionBox } from '@renderer/function/model/box'
 import { Session } from '@renderer/function/model/session'
 import BoxTag from '@renderer/components/BoxTag.vue'
 import { vOverflowHide } from '@renderer/function/utils/vcmd'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const {
 	session,

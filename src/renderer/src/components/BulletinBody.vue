@@ -10,6 +10,7 @@ import { useViewer } from '@renderer/function/composable/inject/useViewer'
 import { Ann } from '@renderer/function/model/ann'
 import { openLink } from '@renderer/function/utils/appUtil'
 import { parseUrlFromMsg } from '@renderer/function/utils/baseUtil'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 import { computed, shallowRef } from 'vue'
 
 const { data } = defineProps<{
@@ -61,7 +62,7 @@ const parsedMsg = computed(() => parseUrlFromMsg(data.content))
 		</div>
 		<button v-if="needShow && !showAll">{{ $t('点击展开') }}</button>
 		<footer>
-			<img :src="data.sender.avatar" :alt="data.sender.name" />
+			<avatar :resource="data.sender.avatar" :id="data.sender.name" />
 			<a>{{ data.sender.name }}</a>
 			<span class="space" />
 			<span v-if="data.read !== undefined" class="read-status">

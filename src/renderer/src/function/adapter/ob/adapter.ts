@@ -1401,11 +1401,13 @@ export class OneBotAdapter implements AdapterInterface {
 	 * 获取用户头像链接
 	 * @param id 用户ID
 	 */
-	protected getUserAvatar(id: number): string {
-		return `https://q1.qlogo.cn/g?b=qq&s=0&nk=${id}`
+	protected getUserAvatar(id: number | string): ResourceData {
+		return ResourceManager.createData(
+			`https://q1.qlogo.cn/g?b=qq&s=0&nk=${id}`,
+		)
 	}
-	protected getGroupAvatar(id: number): string {
-		return `https://p.qlogo.cn/gh/${id}/${id}/0`
+	protected getGroupAvatar(id: number | string): ResourceData {
+		return ResourceManager.createData(`https://p.qlogo.cn/gh/${id}/${id}/0`)
 	}
 	//#endregion
 

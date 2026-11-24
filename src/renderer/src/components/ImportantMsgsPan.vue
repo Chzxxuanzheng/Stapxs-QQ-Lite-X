@@ -39,9 +39,9 @@
 					@click.stop="jumpImportantMsg(msgInfo.msg.message_id)"
 				>
 					<header>
-						<img
-							:src="msgInfo.msg.sender.avatar"
-							:alt="msgInfo.msg.sender.name"
+						<Avatar
+							:resource="msgInfo.msg.sender.avatar"
+							:id="msgInfo.msg.sender.name"
 						/>
 						<span class="sender-info">
 							<button v-user-tooltip="msgInfo.msg.sender">
@@ -91,6 +91,7 @@ import Segs from '@root/src/renderer/src/components/msg-component/Segs.vue'
 import { vUserTooltip } from '@root/src/renderer/src/function/tooltip'
 import { popInfo } from '@root/src/renderer/src/function/base'
 import { scrollToMsg } from '@root/src/renderer/src/function/utils/appUtil'
+import Avatar from '@root/src/renderer/src/components/Avatar.vue'
 
 const { session } = defineProps<{
 	session: GroupSession

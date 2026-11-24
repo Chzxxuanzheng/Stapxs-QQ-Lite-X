@@ -14,6 +14,8 @@ import { Role } from '@renderer/function/adapter/enmu'
 import type {
 	FriendData,
 	GroupData,
+	Resource,
+	ResourceData,
 	SessionData,
 	UserData,
 } from '@renderer/function/adapter/interface'
@@ -29,10 +31,10 @@ import { Img } from '@renderer/function/model/img'
 import { Message } from '@renderer/function/model/message'
 import { Msg } from '@renderer/function/model/msg'
 import { SystemNotice } from '@renderer/function/model/notice'
-import { ProxyUrl } from '@renderer/function/model/proxyUrl'
 import { Member, User } from '@renderer/function/model/user'
 import { autoMarkRaw } from '@renderer/function/model/utils'
 import { InputMsg } from '@renderer/function/model/inputMsg'
+import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 export type VoidReturn = void | Promise<void>
 
@@ -48,7 +50,7 @@ export abstract class Session {
 	abstract sessionClass: SessionClass
 	id: string
 	_name: Name
-	_avatar: ShallowRef<ProxyUrl>
+	avatar?: Resource
 	_remark?: Name
 	// 消息列表相关
 	readonly messageList: Message[] = shallowReactive([])
@@ -94,10 +96,15 @@ export abstract class Session {
 		new Set(),
 	) as unknown as Set<Session>
 
-	constructor(id: string, name: string, avatar: string, remark?: string) {
+	constructor(
+		id: string,
+		name: string,
+		avatar?: ResourceData,
+		remark?: string,
+	) {
 		this.id = id
 		this._name = new Name(name)
-		this._avatar = shallowRef(new ProxyUrl(avatar))
+		if (avatar) this.avatar = ResourceManager.parse(avatar)
 		Session.sessionList.push(this)
 		this._remark = remark ? new Name(remark) : undefined
 	}
@@ -752,14 +759,6 @@ export abstract class Session {
 		return false
 	}
 
-	get avatar(): string {
-		return this._avatar.value.url
-	}
-
-	set avatar(value: string | undefined) {
-		this._avatar.value = new ProxyUrl(value ?? '')
-	}
-
 	get showName(): string {
 		return this._name.toString()
 	}
@@ -1323,7 +1322,7 @@ export class TempSession extends Session {
 	static readonly sessionList: TempSession[] = shallowReactive([])
 	constructor(id: string, group_id: string) {
 		const group = GroupSession.getSessionById(group_id)
-		super(id, `临时会话-${id}`, '')
+		super(id, `临时会话-${id}`)
 		this.group = group ?? group_id
 		const tempClass =
 			SessionClass.getClass('99998') ??

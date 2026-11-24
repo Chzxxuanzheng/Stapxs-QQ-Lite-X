@@ -1422,7 +1422,7 @@ export class MilkyAdapter implements AdapterInterface {
 	): Promise<ForwardNodeData> {
 		const sender = this.buildUnknownUser(0)
 		sender.id = undefined
-		sender.avatar = data.avatar_url
+		sender.avatar = ResourceManager.createData(data.avatar_url)
 		sender.nickname = data.sender_name
 		return {
 			sender,
@@ -2146,11 +2146,13 @@ export class MilkyAdapter implements AdapterInterface {
 	}
 	//#endregion
 	//#region == 头像相关 =======================
-	protected getUserAvatar(id: number | string): string {
-		return `https://q1.qlogo.cn/g?b=qq&s=0&nk=${id}`
+	protected getUserAvatar(id: number | string): ResourceData {
+		return ResourceManager.createData(
+			`https://q1.qlogo.cn/g?b=qq&s=0&nk=${id}`,
+		)
 	}
-	protected getGroupAvatar(id: number | string): string {
-		return `https://p.qlogo.cn/gh/${id}/${id}/0`
+	protected getGroupAvatar(id: number | string): ResourceData {
+		return ResourceManager.createData(`https://p.qlogo.cn/gh/${id}/${id}/0`)
 	}
 	//#endregion
 	protected isRobot(id: string | number): boolean {

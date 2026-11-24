@@ -378,7 +378,7 @@ export interface ImplInfo {
 export interface GroupData {
 	id: string // 群ID
 	name: string // 群名称
-	avatar: string // 头像
+	avatar?: ResourceData // 头像
 	desc?: string // 描述
 	remark?: string // 备注
 	created_time?: number // 创建时间
@@ -390,7 +390,7 @@ export interface GroupData {
  */
 export interface UserData {
 	id?: string // 用户ID
-	avatar: string // 头像
+	avatar?: ResourceData // 头像
 	remark?: string // 备注
 	nickname: string // 昵称
 	longNick?: string // 个性签名

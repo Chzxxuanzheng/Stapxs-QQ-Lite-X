@@ -203,7 +203,7 @@ function sendNotify(
 		title: session.showName,
 		body: msg.preMsg,
 		tag: tag,
-		icon: session.avatar,
+		icon: session.avatar?.url,
 		image: undefined as any,
 		type: session.type,
 		is_important: important,

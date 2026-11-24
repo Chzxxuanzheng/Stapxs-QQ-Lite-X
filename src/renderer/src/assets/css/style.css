@@ -260,17 +260,10 @@ footer header span {
 .avatar {
     cursor: hand;
     overflow: hidden;
-    margin-left: 20px;
-    --main-size: 33px;
-    margin-right: 5px;
-    width: var(--main-size);
-    height: var(--main-size);
-    border-radius: var(--main-size);
-    background: var(--color-card-1);
 }
-.avatar img {
-    width: var(--main-size);
-    height: var(--main-size);
+
+svg.avatar {
+	background-color: var(--background-color);
 }
 
 pre {
