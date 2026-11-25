@@ -50,6 +50,7 @@ import {
 	type Resource,
 	type ResourceData,
 	StickerData,
+	FullGroupData,
 } from '@renderer/function/adapter/interface'
 
 import { handleEvent } from '@renderer/function/event'
@@ -375,6 +376,7 @@ export class MilkyAdapter implements AdapterInterface {
 			remark: group.remark,
 			memberCount: group.member_count,
 			maxMemberCount: group.max_member_count,
+			fullInfo: true,
 		}))
 	}
 	/**
@@ -398,6 +400,25 @@ export class MilkyAdapter implements AdapterInterface {
 			bot: this.isRobot(userId),
 			age: data.age,
 			sex: getGender(data.sex),
+		}
+	}
+	@api
+	async getGroupInfo(
+		groupId: string,
+		useCache: boolean = true,
+	): Promise<FullGroupData | undefined> {
+		const data = await this.callApi('GetGroupInfo', {
+			group_id: +groupId,
+			no_cache: !useCache,
+		})
+
+		return {
+			id: data.group.group_id.toString(),
+			name: data.group.group_name,
+			avatar: this.getGroupAvatar(data.group.group_id),
+			desc: data.group.description,
+			remark: data.group.remark,
+			fullInfo: true,
 		}
 	}
 	/**

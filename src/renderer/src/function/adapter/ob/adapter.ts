@@ -48,6 +48,7 @@ import type {
 	ForwardNodeData,
 	ForwardSegData,
 	FriendData,
+	FullGroupData,
 	GroupData,
 	ImgSegData,
 	ImplInfo,
@@ -83,6 +84,7 @@ import type {
 	ObFriendRecallEvent,
 	ObGetForwardMsg,
 	ObGetFriendList,
+	ObGetGroupInfo,
 	ObGetGroupList,
 	ObGetGroupMemberInfo,
 	ObGetGroupMemberList,
@@ -400,8 +402,11 @@ export class OneBotAdapter implements AdapterInterface {
 		return this.friendListCache
 	}
 
+	private groupListCache?: GroupData[]
 	@api
-	async getGroupList(_: boolean = true): Promise<GroupData[]> {
+	async getGroupList(useCache: boolean = true): Promise<GroupData[]> {
+		if (useCache && this.groupListCache) return this.groupListCache
+
 		const groupData = new Map<number, GroupData>()
 		// 加载群组列表
 		const data: ObGetGroupList = await this.connector.send(
@@ -414,12 +419,46 @@ export class OneBotAdapter implements AdapterInterface {
 				id: group.group_id.toString(),
 				name: group.group_name,
 				avatar: this.getGroupAvatar(group.group_id),
-				memberCount: group.member_count,
-				maxMemberCount: group.max_member_count,
+				fullInfo: false,
 			})
 		}
 
-		return Array.from(groupData.values())
+		this.groupListCache = Array.from(groupData.values())
+
+		return this.groupListCache
+	}
+
+	@api
+	async getGroupInfo(
+		groupId: string,
+		useCache: boolean = true,
+	): Promise<FullGroupData | undefined> {
+		let name: string | undefined
+		// 优先复用群列表缓存中的群名称，避免额外请求
+		if (useCache) {
+			if (!this.groupListCache) await this.getGroupList(true)
+			name = this.groupListCache?.find((group) => group.id === groupId)
+				?.name
+		}
+		// 缓存中没有命中或强制刷新时，向协议端请求群信息
+		if (name === undefined || !useCache) {
+			const data: ObGetGroupInfo = await this.connector.send(
+				'get_group_info',
+				{ group_id: Number(groupId) },
+			)
+			name = data.data.group_name
+			// 同步更新群列表缓存中的群名称
+			const cached = this.groupListCache?.find(
+				(group) => group.id === groupId,
+			)
+			if (cached) cached.name = name
+		}
+		return {
+			id: groupId,
+			name: name ?? '',
+			avatar: this.getGroupAvatar(Number(groupId)),
+			fullInfo: true,
+		}
 	}
 
 	@api

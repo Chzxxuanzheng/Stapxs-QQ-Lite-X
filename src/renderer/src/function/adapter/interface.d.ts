@@ -119,6 +119,15 @@ export interface AdapterInterface {
 		useCache?: boolean,
 	): Promise<UserData | undefined>
 	/**
+	 * 获取群信息
+	 * @param groupId 群号
+	 * @param useCache 是否使用缓存
+	 */
+	getGroupInfo(
+		groupId: string,
+		useCache?: boolean,
+	): Promise<FullGroupData | undefined>
+	/**
 	 * 获取群成员信息
 	 * @param group 群组会话
 	 * @param useCache 是否使用缓存
@@ -373,18 +382,27 @@ export interface ImplInfo {
 	version: string // 协议段版本
 }
 /**
- * 群友会话数据
+ * 群会话数据
  */
-export interface GroupData {
+export type GroupData = {
 	id: string // 群ID
 	name: string // 群名称
 	avatar?: ResourceData // 头像
-	desc?: string // 描述
 	remark?: string // 备注
-	created_time?: number // 创建时间
-	memberCount: number // 成员数量
-	maxMemberCount: number // 最大成员数量
-}
+} & (
+	| {
+			fullInfo: true
+			desc?: string // 描述
+			created_time?: number // 创建时间
+	  }
+	| {
+			fullInfo: false
+	  }
+)
+/**
+ * 完整群会话数据
+ */
+export type FullGroupData = GroupData & { fullInfo: true }
 /**
  * 用户信息数据
  */

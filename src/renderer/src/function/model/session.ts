@@ -826,6 +826,9 @@ export class GroupSession extends Session {
 	static readonly sessionList: GroupSession[] = shallowReactive([])
 	memberList: Member[] = []
 	me: Member | null = null
+	_desc = shallowRef<string | undefined>()
+	_createdTime = shallowRef<Time | undefined>()
+	fullInfo: boolean = false
 	// 设置
 	/**
 	 * 是否开启通知
@@ -835,11 +838,6 @@ export class GroupSession extends Session {
 		const { $t } = app.config.globalProperties
 		super(data.id, data.name, data.avatar, data.remark)
 		GroupSession.sessionList.push(this)
-		// 用 null 占位，长度用于在加载成员前展示成员数、判断是否已加载
-		this.memberList = Array.from(
-			{ length: data.memberCount },
-			() => null,
-		) as unknown as Member[]
 		const groupClass =
 			SessionClass.getClass('99999') ??
 			new SessionClass('99999', $t('群组'))
@@ -849,21 +847,38 @@ export class GroupSession extends Session {
 
 	override async prepareActive(): Promise<void> {
 		const runtimeData = useRuntimeData()
-		// 加载群成员 ==============================================
-		// emm, 这种高危api,还是不要刷新缓存得了...
-		await this.reloadUserList()
-		if (!runtimeData.loginInfo) {
-			logger.error(null, '没有登录信息，无法获取自身成员信息')
-		} else {
-			this.me = this.getUserById(runtimeData.loginInfo?.uin) ?? null
-			if (!this.me)
-				logger.error(
-					null,
-					`群 ${this.id} 成员列表中没有自己(${runtimeData.loginInfo?.uin})的信息`,
-				)
+		const tasks: Promise<any>[] = []
+		// 获取群信息 ==============================================
+		if (!this.fullInfo) {
+			tasks.push(
+				runtimeData.nowAdapter!.getGroupInfo(this.id).then((data) => {
+					this.fullInfo = true
+					this.desc = data?.desc
+					this.createdTime = data?.created_time
+				}),
+			)
 		}
+		// 加载群成员 ==============================================
+		tasks.push(
+			this.reloadUserList().then(() => {
+				if (!runtimeData.loginInfo) {
+					logger.error(null, '没有登录信息，无法获取自身成员信息')
+				} else {
+					this.me =
+						this.getUserById(runtimeData.loginInfo?.uin) ?? null
+					if (!this.me)
+						logger.error(
+							null,
+							`群 ${this.id} 成员列表中没有自己(${runtimeData.loginInfo?.uin})的信息`,
+						)
+				}
+			}),
+		)
+		await this.reloadUserList()
 		// 加载历史记录 ============================================
-		if (this.messageList.length < 20) await this.loadHistory()
+		if (this.messageList.length < 20) tasks.push(this.loadHistory())
+
+		await Promise.all(tasks)
 
 		// 刷新预览消息 ============================================
 		this.refreshPreMsg()
@@ -1204,6 +1219,23 @@ export class GroupSession extends Session {
 
 	set importantMsgLoaded(flag: boolean) {
 		this._importantMsgLoaded.value = flag
+	}
+
+	get desc(): string | undefined {
+		return this._desc.value
+	}
+
+	set desc(data: string | undefined) {
+		this._desc.value = data
+	}
+
+	get createdTime(): Time | undefined {
+		return this._createdTime.value
+	}
+
+	set createdTime(data: number | Time | undefined) {
+		if (typeof data === 'number') data = new Time(data)
+		this._createdTime.value = data
 	}
 }
 
