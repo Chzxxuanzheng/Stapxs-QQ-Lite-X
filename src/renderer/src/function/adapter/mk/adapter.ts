@@ -34,7 +34,7 @@ import {
 	PokeEventData,
 	RecallEventData,
 	ReplySegData,
-	ResponseEventData,
+	ReactionEventData,
 	SegData,
 	SessionData,
 	TextSegData,
@@ -51,6 +51,7 @@ import {
 	type ResourceData,
 	StickerData,
 	FullGroupData,
+	EmojiData,
 } from '@renderer/function/adapter/interface'
 
 import { handleEvent } from '@renderer/function/event'
@@ -61,7 +62,7 @@ import {
 	BreakSeg,
 	DeleteSeg,
 	EmphasisSeg,
-	FaceSeg,
+	EmojiSeg,
 	ForwardSeg,
 	HeadingSeg,
 	ImgSeg,
@@ -130,7 +131,7 @@ import {
 import type { MilkyVersion } from '@renderer/function/adapter/mk/utils'
 import { logger, popInfo } from '@renderer/function/base'
 import { emitConnectionLost } from '@renderer/function/utils/connectionEvent'
-import Emoji from '@renderer/function/model/emoji'
+import QFace from '@root/src/renderer/src/function/model/qface'
 import { parseMarkdown } from '@root/src/renderer/src/function/utils/markdown'
 import { ButtonSeg } from '@root/src/renderer/src/function/model/segs/buttonSeg'
 import z from 'zod'
@@ -140,6 +141,7 @@ import {
 	createResource,
 } from '@root/src/renderer/src/function/adapter/mk/resource'
 import ResourceManager from '@root/src/renderer/src/function/model/resource'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 // 定义 API 装饰器：在方法外层包裹 try/catch，失败时返回 undefined
 function api(_: any, propertyKey: string, descriptor: PropertyDescriptor) {
@@ -290,7 +292,7 @@ export class MilkyAdapter implements AdapterInterface {
 
 		// 根据协议段版本禁用不支持的API
 		if (versionCompare(version, '1.1') === -1) {
-			this.getCustomSticker = undefined as any
+			this.getSticker = undefined as any
 			this.setNickname = undefined as any
 			this.setSign = undefined as any
 			this.segParsers['face'] = this.v1FaceParser.bind(this)
@@ -527,19 +529,45 @@ export class MilkyAdapter implements AdapterInterface {
 		return await Promise.all(out)
 	}
 	/**
-	 * 获取用户自定义表情
+	 * 获取行内表情
+	 */
+	@api
+	async getEmoji(): Promise<Map<string, EmojiData[]> | undefined> {
+		const result = new Map<string, EmojiData[]>()
+
+		result.set(
+			'超级表情',
+			QFace.superList.map(this.createEmojiDataFromId.bind(this)),
+		)
+		result.set(
+			'小黄脸表情',
+			QFace.normalList.map(this.createEmojiDataFromId.bind(this)),
+		)
+		result.set(
+			'emoji 表情',
+			QFace.emojiList.map(this.createEmojiDataFromId.bind(this)),
+		)
+
+		return result
+	}
+	/**
+	 * 获取表情包
 	 * @param userId
 	 */
 	@api
-	async getCustomSticker(): Promise<StickerData[] | undefined> {
+	async getSticker(): Promise<Map<string, StickerData[]> | undefined> {
 		const data = await this.callApi('GetCustomFaceUrlList', {})
-		return (
-			data?.urls.map((i) => ({
-				id: i,
-				resource: ResourceManager.createData(i),
-				name: '[动画表情]',
-			})) ?? undefined
-		)
+
+		return new Map([
+			[
+				'收藏的表情',
+				data?.urls.map((i) => ({
+					id: i,
+					resource: ResourceManager.createData(i),
+					name: '[动画表情]',
+				})) ?? [],
+			],
+		])
 	}
 	//#endregion
 
@@ -782,24 +810,36 @@ export class MilkyAdapter implements AdapterInterface {
 	/**
 	 * 设置消息表情响应
 	 * @param msg 要设置表情的消息
-	 * @param emojiId 表情ID
-	 * @param add 是否添加表情,如果为false则表示删除表情
+	 * @param emoji 表情
+	 * @param action 添加/删除
 	 * @returns 返回是否成功
 	 */
 	@api
-	async setResponse(msg: Msg, emojiId: string, add?: boolean): Promise<true> {
-		const reactionType: MilkyReactionType =
-			+emojiId < 1000 ? 'face' : 'emoji'
+	async setReaction(
+		msg: Msg,
+		emoji: Emoji,
+		action: 'append' | 'remove',
+	): Promise<true> {
+		const id = this.getFaceIdFromEmoji(emoji)
+		if (!id) throw new Error(`[Milky Adapter] 解析表情id失败：${emoji.id}`)
+
+		const reactionTypeMap = {
+			image: 'face',
+			text: 'emoji',
+		} as const
+		const reactionType = reactionTypeMap[
+			emoji.type
+		] satisfies MilkyReactionType
 		await this.callApi('SendGroupMessageReaction', {
 			group_id: Number(msg.session!.id),
 			message_seq: Number(msg.message_id),
-			reaction: emojiId,
+			reaction: id.toString(),
 			// 1.2 起才支持，低版本省略以走协议端默认值
 			reaction_type:
 				reactionType && versionCompare(this.milkyVersion, '1.2') !== -1
 					? reactionType
 					: undefined,
-			is_add: add,
+			is_add: action === 'append',
 		})
 
 		return true
@@ -1189,7 +1229,7 @@ export class MilkyAdapter implements AdapterInterface {
 		data: ISeg.FaceSeg,
 		_?: IncomingMessage,
 	): Promise<[FaceSegData] | [ImgSegData]> {
-		const emoji = Emoji.get(+data.data.face_id)
+		const emoji = QFace.get(+data.data.face_id)
 		if (data.data.is_large && emoji?.superValue)
 			return [
 				{
@@ -1209,8 +1249,8 @@ export class MilkyAdapter implements AdapterInterface {
 		else
 			return [
 				{
-					type: 'face',
-					id: data.data.face_id,
+					type: 'emoji',
+					face: this.createEmojiDataFromId(+data.data.face_id),
 				},
 			]
 	}
@@ -1218,7 +1258,7 @@ export class MilkyAdapter implements AdapterInterface {
 		data: ISeg.FaceSeg,
 		msg?: IncomingMessage,
 	): Promise<[FaceSegData | ImgSegData]> {
-		const emoji = Emoji.get(+data.data.face_id)
+		const emoji = QFace.get(+data.data.face_id)
 		if (msg?.segments.length === 1 && emoji?.superValue)
 			return [
 				{
@@ -1235,7 +1275,13 @@ export class MilkyAdapter implements AdapterInterface {
 					}),
 				},
 			]
-		else return [{ type: 'face', id: data.data.face_id }]
+		else
+			return [
+				{
+					type: 'emoji',
+					face: this.createEmojiDataFromId(+data.data.face_id),
+				},
+			]
 	}
 	async mentionParser(
 		data: ISeg.MentionSeg,
@@ -1557,15 +1603,55 @@ export class MilkyAdapter implements AdapterInterface {
 			},
 		}
 	}
-	async faceSerializer(seg: FaceSeg): Promise<OSeg.FaceSeg> {
+	async faceSerializer(
+		seg: EmojiSeg,
+	): Promise<OSeg.FaceSeg | OSeg.ImageSeg | OSeg.TextSeg> {
+		const id = this.getFaceIdFromEmoji(seg.face)
+		if (id)
+			return {
+				type: 'face',
+				data: {
+					face_id: id.toString(),
+					is_large: false,
+				},
+			}
+
+		const face = seg.face
+
+		if (!face.content)
+			return {
+				type: 'text',
+				data: {
+					text: seg.plaintext(),
+				},
+			}
+
+		if (face.type === 'text')
+			return {
+				type: 'text',
+				data: {
+					text: face.content,
+				},
+			}
+
+		const uri = await this.getUrlFromResource(face.content)
+		if (!uri)
+			return {
+				type: 'text',
+				data: {
+					text: seg.plaintext(),
+				},
+			}
 		return {
-			type: 'face',
+			type: 'image',
 			data: {
-				face_id: seg.id.toString(),
-				is_large: false,
+				uri,
+				sub_type: 'sticker',
+				summary: seg.face.name,
 			},
 		}
 	}
+
 	async atSerializer(seg: AtSeg): Promise<OSeg.MentionSeg> {
 		return {
 			type: 'mention',
@@ -1836,9 +1922,9 @@ export class MilkyAdapter implements AdapterInterface {
 	async groupMessageReaction(
 		event: MilkyEvent,
 		data: GroupMessageReactionEventData,
-	): Promise<ResponseEventData> {
+	): Promise<ReactionEventData> {
 		return {
-			type: 'response',
+			type: 'reaction',
 			session: {
 				id: data.group_id.toString(),
 				type: 'group',
@@ -1848,8 +1934,8 @@ export class MilkyAdapter implements AdapterInterface {
 				data.group_id,
 			),
 			message_id: data.message_seq.toString(),
-			emojiId: data.face_id,
-			add: data.is_add,
+			emoji: this.createEmojiDataFromId(+data.face_id),
+			action: data.is_add ? 'append' : 'remove',
 			time: event.time,
 		}
 	}
@@ -2215,6 +2301,34 @@ export class MilkyAdapter implements AdapterInterface {
 			reader.onerror = () => reject(reader.error)
 			reader.readAsDataURL(resource.blob)
 		})
+	}
+	protected createEmojiDataFromId(id: number): EmojiData {
+		const emoji = QFace.get(id)
+		if (!emoji)
+			return {
+				type: 'text',
+				id: ':unknown:',
+				name: '未知表情',
+			}
+		if (emoji?.type === 'apng')
+			return {
+				type: 'image',
+				id: `:qq-${id}:`,
+				name: emoji.description,
+				content: ResourceManager.createData(emoji.value),
+			}
+		else
+			return {
+				type: 'text',
+				id: `:qq-${id}:`,
+				name: emoji.description,
+				content: emoji.value,
+			}
+	}
+	protected getFaceIdFromEmoji(emoji: Emoji): number | false {
+		const stringId = emoji.id.replace(':qq-', '').replace(':', '')
+		if (Number.isInteger(+stringId)) return +stringId
+		return false
 	}
 	//#endregion
 }

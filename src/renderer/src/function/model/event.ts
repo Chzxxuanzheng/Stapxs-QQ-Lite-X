@@ -17,7 +17,7 @@ import type {
 	MsgEventData,
 	PokeEventData,
 	RecallEventData,
-	ResponseEventData,
+	ReactionEventData,
 	SessionEventType,
 } from '@renderer/function/adapter/interface'
 import { Message } from '@renderer/function/model/message'
@@ -29,10 +29,11 @@ import {
 	LeaveNotice,
 	PokeNotice,
 	RecallNotice,
-	ResponseNotice,
+	ReactionNotice,
 } from '@renderer/function/model/notice'
 import { GroupSession, Session } from '@renderer/function/model/session'
 import { User, Member } from '@renderer/function/model/user'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 type EventConstructor = { new (...args: any[]): Event }
 const eventType: Map<string, EventConstructor> = new Map()
@@ -192,25 +193,25 @@ export class LeaveEvent extends MessageEvent {
 	}
 }
 
-@registerEventType('response')
-export class ResponseEvent extends MessageEvent {
-	override readonly type = 'response'
-	declare message: ResponseNotice
+@registerEventType('reaction')
+export class ReactionEvent extends MessageEvent {
+	override readonly type = 'reaction'
+	declare message: ReactionNotice
 	declare session: GroupSession
 	msg: Msg
 	operator: User
-	emojiId: string
-	add: boolean
-	constructor(data: ResponseEventData) {
+	emoji: Emoji
+	action: 'append' | 'remove'
+	constructor(data: ReactionEventData) {
 		const session = Session.getSession(data.session)
 		const msg = session.getMsgById(data.message_id)
 		if (!msg) throw new Error('找不到对应的消息')
-		const notice = new ResponseNotice(data)
+		const notice = new ReactionNotice(data)
 		super(session, notice)
 		this.msg = msg
 		this.operator = this.session.getUserFromData(data.operator)
-		this.emojiId = data.emojiId
-		this.add = data.add
+		this.emoji = new Emoji(data.emoji)
+		this.action = data.action
 	}
 }
 

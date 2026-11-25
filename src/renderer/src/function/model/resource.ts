@@ -73,7 +73,7 @@ class BlobResource implements DefaultBlobResourceType {
 }
 
 const ResourceManager = {
-	parse(resource: ResourceData) {
+	parse(resource: ResourceData): Resource {
 		if (!resource.adapter) return markRaw(this.create(resource.info.data))
 		const runtime = useRuntimeData()
 		if (runtime.nowAdapter?.name !== resource.adapter)

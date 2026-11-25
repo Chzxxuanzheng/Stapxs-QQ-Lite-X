@@ -7,7 +7,7 @@ import {
 	BreakSeg,
 	DeleteSeg,
 	EmphasisSeg,
-	FaceSeg,
+	EmojiSeg,
 	ForwardSeg,
 	HeadingSeg,
 	ImgSeg,
@@ -43,6 +43,7 @@ import type {
 	BanLiftEventData,
 	BreakSegData,
 	ButtonSegData,
+	EmojiData,
 	EventData,
 	FaceSegData,
 	ForwardNodeData,
@@ -120,13 +121,14 @@ import {
 	ObConnector,
 } from '@renderer/function/adapter/ob/utils'
 import { logger } from '@renderer/function/base'
-import Emoji from '@renderer/function/model/emoji'
+import QFace from '@root/src/renderer/src/function/model/qface'
 import ResourceManager from '@renderer/function/model/resource'
 import {
 	createResource,
 	getResourceUrl,
 } from '@renderer/function/adapter/ob/resource'
 import { parseMarkdown } from '@renderer/function/utils/markdown'
+import type { Emoji } from '@renderer/function/model/emoji'
 import z from 'zod'
 
 // 定义 API 装饰器：在方法外层包裹 try/catch，失败时返回 undefined
@@ -191,7 +193,7 @@ export class OneBotAdapter implements AdapterInterface {
 		}
 		this.segSerializer['button'] = this.buttonSerialize.bind(this)
 		this.segSerializer['image'] = this.imageSerializer.bind(this)
-		this.segSerializer['face'] = this.llbotFaceSerializer.bind(this)
+		this.segSerializer['emoji'] = this.llbotFaceSerializer.bind(this)
 		this.segSerializer['at'] = this.atSerializer.bind(this)
 		this.segSerializer['atall'] = this.atallSerializer.bind(this)
 		this.segSerializer['video'] = this.videoSerializer.bind(this)
@@ -437,8 +439,9 @@ export class OneBotAdapter implements AdapterInterface {
 		// 优先复用群列表缓存中的群名称，避免额外请求
 		if (useCache) {
 			if (!this.groupListCache) await this.getGroupList(true)
-			name = this.groupListCache?.find((group) => group.id === groupId)
-				?.name
+			name = this.groupListCache?.find(
+				(group) => group.id === groupId,
+			)?.name
 		}
 		// 缓存中没有命中或强制刷新时，向协议端请求群信息
 		if (name === undefined || !useCache) {
@@ -496,6 +499,29 @@ export class OneBotAdapter implements AdapterInterface {
 			{ group_id: group.id },
 		)
 		return data.data.map((item) => this.parseMember(item, group.id))
+	}
+
+	/**
+	 * 获取行内表情
+	 */
+	@api
+	async getEmoji(): Promise<Map<string, EmojiData[]> | undefined> {
+		const result = new Map<string, EmojiData[]>()
+
+		result.set(
+			'超级表情',
+			QFace.superList.map(this.createEmojiDataFromId.bind(this)),
+		)
+		result.set(
+			'小黄脸表情',
+			QFace.normalList.map(this.createEmojiDataFromId.bind(this)),
+		)
+		result.set(
+			'emoji 表情',
+			QFace.emojiList.map(this.createEmojiDataFromId.bind(this)),
+		)
+
+		return result
 	}
 	//#endregion
 
@@ -744,7 +770,7 @@ export class OneBotAdapter implements AdapterInterface {
 		msg?: ObMsg,
 	): Promise<FaceSegData[] | ImgSegData[]> {
 		const id = Number(data.data.id)
-		const emoji = Emoji.get(id)
+		const emoji = QFace.get(id)
 		if (msg?.message.length === 1 && emoji?.superValue)
 			return [
 				{
@@ -761,7 +787,7 @@ export class OneBotAdapter implements AdapterInterface {
 					}),
 				},
 			]
-		else return [{ type: 'face', id: data.data.id }]
+		else return [{ type: 'emoji', face: this.createEmojiDataFromId(id) }]
 	}
 	async atParser(
 		data: ObAtSeg,
@@ -1015,11 +1041,41 @@ export class OneBotAdapter implements AdapterInterface {
 			},
 		}
 	}
-	async llbotFaceSerializer(seg: FaceSeg): Promise<ObFaceSeg> {
+	async llbotFaceSerializer(
+		seg: EmojiSeg,
+	): Promise<ObFaceSeg | ObTextSeg | ObImgSeg> {
+		const id = this.getFaceIdFromEmoji(seg.face)
+		if (id) {
+			return {
+				type: 'face',
+				data: {
+					id: id.toString(),
+				},
+			}
+		}
+		const face = seg.face
+
+		if (!face.content)
+			return {
+				type: 'text',
+				data: {
+					text: seg.plaintext(),
+				},
+			}
+
+		if (face.type === 'text')
+			return {
+				type: 'text',
+				data: {
+					text: face.content,
+				},
+			}
+		const url = await this.getUrlFromResource(face.content)
 		return {
-			type: 'face',
+			type: 'image',
 			data: {
-				id: seg.id.toString(),
+				file: url,
+				url,
 			},
 		}
 	}
@@ -1506,6 +1562,59 @@ export class OneBotAdapter implements AdapterInterface {
 	 */
 	protected getUrlFromResource(resource: Resource): Promise<string> {
 		return getResourceUrl(resource, $t('获取下载连接失败'))
+	}
+
+	/**
+	 * 根据 QQ 表情 id 构造表情数据
+	 * @param id 表情 id
+	 */
+	protected createEmojiDataFromId(id: number): EmojiData {
+		const emoji = QFace.get(id)
+		if (!emoji)
+			return {
+				type: 'text',
+				id: ':unknown:',
+				name: '未知表情',
+			}
+		if (emoji.type === 'apng')
+			return {
+				type: 'image',
+				id: `:qq-${id}:`,
+				name: emoji.description,
+				content: ResourceManager.createData(emoji.value),
+			}
+		return {
+			type: 'text',
+			id: `:qq-${id}:`,
+			name: emoji.description,
+			content: emoji.value,
+		}
+	}
+
+	/**
+	 * 根据协议端返回的原始表情 id 构造表情数据
+	 * 部分协议端会返回 unicode 或非纯数字 id，此时退化为文本表情
+	 * @param id 原始表情 id
+	 */
+	protected createEmojiDataFromRawId(id: string): EmojiData {
+		if (id.trim() !== '' && Number.isInteger(Number(id)))
+			return this.createEmojiDataFromId(Number(id))
+		return {
+			type: 'text',
+			id,
+			name: id,
+			content: id,
+		}
+	}
+
+	/**
+	 * 从表情数据还原 QQ 表情 id
+	 * @param emoji 表情
+	 */
+	protected getFaceIdFromEmoji(emoji: Emoji): number | false {
+		const stringId = emoji.id.replace(':qq-', '').replace(':', '')
+		if (Number.isInteger(+stringId)) return +stringId
+		return false
 	}
 
 	protected isDelete(_: ObMsg): boolean {

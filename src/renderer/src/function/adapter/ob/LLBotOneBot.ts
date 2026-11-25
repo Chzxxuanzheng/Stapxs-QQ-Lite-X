@@ -1,11 +1,12 @@
 import { GroupFile, GroupFileFolder } from '@renderer/function/model/file'
 import { Msg } from '@renderer/function/model/msg'
 import {
-	FaceSeg,
+	EmojiSeg,
 	FileSeg,
 	ForwardSeg,
 	ImgSeg,
 } from '@renderer/function/model/segs'
+import type { Emoji } from '@renderer/function/model/emoji'
 import {
 	GroupSession,
 	Session,
@@ -27,7 +28,7 @@ import {
 	MsgData,
 	PokeEventData,
 	ResourceData,
-	ResponseEventData,
+	ReactionEventData,
 	StickerData,
 	UserData,
 } from '@renderer/function/adapter/interface'
@@ -60,15 +61,18 @@ import type {
 	LlbotObPokeEvent,
 	LlbotObUploadGroupFile,
 	LlbotObUploadPrivateFile,
+	ObFaceSeg,
 	ObForwardNodeSeg,
 	ObForwardSeg,
 	ObGetVersionInfo,
+	ObImgSeg,
 	ObMessageEvent,
 	ObMsg,
 	ObSendMsg,
+	ObTextSeg,
 	RkeyType,
 } from '@renderer/function/adapter/ob/type'
-import Emoji from '@renderer/function/model/emoji'
+import QFace from '@root/src/renderer/src/function/model/qface'
 import ResourceManager from '@renderer/function/model/resource'
 import useRuntimeData from '@renderer/state/runtimeData'
 import {
@@ -98,7 +102,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 		this.segParsers['mface'] = this.mfaceParser.bind(this)
 		this.segParsers['file'] = this.fileParser.bind(this)
 
-		this.segSerializer['face'] = this.llbotFaceSerializer.bind(this)
+		this.segSerializer['emoji'] = this.llbotFaceSerializer.bind(this)
 		this.segSerializer['file'] = this.fileSerializer.bind(this)
 
 		this.eventProcessers['message_sent'] = this.messageSentEvent.bind(this)
@@ -229,20 +233,28 @@ export default class LLBTOneBot extends OneBotAdapter {
 	}
 
 	@api
-	async getCustomSticker(): Promise<StickerData[] | undefined> {
+	async getSticker(): Promise<Map<string, StickerData[]> | undefined> {
 		const data: LlbotObFetchCustomFace = await this.connector.send(
 			'fetch_custom_face',
 			{},
 		)
 
 		if (!data?.data) return undefined
-		return data.data
-			.filter((url): url is string => typeof url === 'string' && !!url)
-			.map((url) => ({
-				id: url,
-				resource: ResourceManager.createData(url),
-				name: '[动画表情]',
-			}))
+		return new Map([
+			[
+				'收藏的表情',
+				data.data
+					.filter(
+						(url): url is string =>
+							typeof url === 'string' && !!url,
+					)
+					.map((url) => ({
+						id: url,
+						resource: ResourceManager.createData(url),
+						name: '[动画表情]',
+					})),
+			],
+		])
 	}
 	//#endregion
 	//#region == 消息相关 ======================
@@ -345,21 +357,24 @@ export default class LLBTOneBot extends OneBotAdapter {
 		return true
 	}
 	@api
-	async setResponse(
+	async setReaction(
 		msg: Msg,
-		emojiId: string,
-		add?: boolean,
+		emoji: Emoji,
+		action: 'append' | 'remove',
 	): Promise<true | undefined> {
-		add ??= true
-		if (add) {
+		const id = this.getFaceIdFromEmoji(emoji)
+		if (!id)
+			throw new Error(`[LLBot Adapter] 无法解析 QQ 表情 id：${emoji.id}`)
+
+		if (action === 'append') {
 			await this.connector.send('set_msg_emoji_like', {
 				message_id: msg.message_id,
-				emoji_id: emojiId,
+				emoji_id: id.toString(),
 			})
 		} else {
 			await this.connector.send('unset_msg_emoji_like', {
 				message_id: msg.message_id,
-				emoji_id: emojiId,
+				emoji_id: id.toString(),
 			})
 		}
 		return true
@@ -614,7 +629,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 		msg?: ObMsg,
 	): Promise<FaceSegData[] | ImgSegData[]> {
 		const id = Number(data.data.id)
-		const emoji = Emoji.get(id)
+		const emoji = QFace.get(id)
 		if (
 			(data.data.sub_type === 3 ||
 				(data.data.sub_type === undefined &&
@@ -636,7 +651,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 					}),
 				},
 			]
-		return [{ type: 'face', id: id.toString() }]
+		return [{ type: 'emoji', face: this.createEmojiDataFromId(id) }]
 	}
 	async mfaceParser(data: LlbotObMfaceSeg, _?: ObMsg): Promise<[ImgSegData]> {
 		return [
@@ -742,8 +757,11 @@ export default class LLBTOneBot extends OneBotAdapter {
 			},
 		}
 	}
-	async faceSerializer(seg: FaceSeg): Promise<LlbotObFaceSeg> {
-		const id = Number(seg.id)
+	async faceSerializer(
+		seg: EmojiSeg,
+	): Promise<LlbotObFaceSeg | ObFaceSeg | ObTextSeg | ObImgSeg> {
+		const id = this.getFaceIdFromEmoji(seg.face)
+		if (!id) return await super.llbotFaceSerializer(seg)
 		let type: number
 		if (id < 222) type = 1
 		else if (id < 100000) type = 2
@@ -827,9 +845,12 @@ export default class LLBTOneBot extends OneBotAdapter {
 	}
 	async groupMsgEmojiLikeEvent(
 		event: LlbotObGroupMsgEmojiLikeEvent,
-	): Promise<ResponseEventData> {
+	): Promise<ReactionEventData | undefined> {
+		const like = event.likes?.[0]
+		if (!like) return undefined
+
 		return {
-			type: 'response',
+			type: 'reaction',
 			session: {
 				id: event.group_id.toString(),
 				type: 'group',
@@ -839,8 +860,8 @@ export default class LLBTOneBot extends OneBotAdapter {
 				event.group_id,
 			),
 			message_id: event.message_id.toString(),
-			emojiId: event.likes[0].emoji_id,
-			add: true,
+			emoji: this.createEmojiDataFromRawId(like.emoji_id),
+			action: 'append',
 			time: event.time,
 		}
 	}

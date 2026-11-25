@@ -45,7 +45,6 @@
 				@left-move="(arg) => $emit('leftMove', arg)"
 				@right-move="(arg) => $emit('rightMove', arg)"
 				@sender-double-click="(arg) => $emit('senderDoubleClick', arg)"
-				@emoji-click="(id, msg) => $emit('emojiClick', id, msg)"
 			/>
 			<!-- 其他通知消息 -->
 			<NoticeBody
@@ -86,7 +85,6 @@ const emit = defineEmits<{
 	leftMove: [msg: Msg]
 	rightMove: [msg: Msg]
 	senderDoubleClick: [user: User]
-	emojiClick: [id: string, msg: Msg]
 }>()
 
 const runtimeData = useRuntimeData()

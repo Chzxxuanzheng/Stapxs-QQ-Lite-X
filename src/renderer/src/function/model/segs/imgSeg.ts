@@ -52,6 +52,7 @@ export class ImgSeg extends Seg {
 			resource: this.resource.serialize(),
 			summary: this.summary,
 			isFace: this.isFace,
+			isLottie: this.isLottie,
 			width: this.width,
 			height: this.height,
 			extra: this.extra,

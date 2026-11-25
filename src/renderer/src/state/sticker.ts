@@ -9,7 +9,8 @@ import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef, watchEffect } from 'vue'
 
 const useStickerStore = defineStore('sticker', () => {
-	const stickers = shallowReactive(new Map<string, Sticker>())
+	const allStickers = shallowReactive(new Map<string, Sticker>())
+	const stickerMaps = shallowReactive(new Map<string, Sticker[]>())
 
 	const state = shallowRef<'loading' | 'ok' | 'fail' | 'no-support'>(
 		'no-support',
@@ -29,17 +30,25 @@ const useStickerStore = defineStore('sticker', () => {
 	const recentList = computed(() => {
 		const result: Sticker[] = []
 		for (const id of recentStorage.idList) {
-			const sticker = stickers.get(id)
+			const sticker = allStickers.get(id)
 			if (sticker) result.push(sticker)
 		}
 		return result
 	})
 
-	function reset(data: StickerData[] | undefined) {
-		stickers.clear()
+	function reset(data: Map<string, StickerData[]> | undefined) {
+		allStickers.clear()
+		stickerMaps.clear()
 		if (data === undefined) return
-		for (const stickerData of data) {
-			stickers.set(stickerData.id, new Sticker(stickerData))
+		for (const name of data.keys()) {
+			const stickersData = data.get(name)!
+			const stickers: Sticker[] = []
+			for (const stickerData of stickersData) {
+				const sticker = new Sticker(stickerData)
+				allStickers.set(sticker.id, sticker)
+				stickers.push(sticker)
+			}
+			stickerMaps.set(name, stickers)
 		}
 	}
 
@@ -72,13 +81,13 @@ const useStickerStore = defineStore('sticker', () => {
 	}
 
 	async function loadSticker(): Promise<
-		'fail' | 'no-support' | StickerData[]
+		'fail' | 'no-support' | Map<string, StickerData[]>
 	> {
-		if (!runtimeData.nowAdapter?.getCustomSticker) return 'no-support'
+		if (!runtimeData.nowAdapter?.getSticker) return 'no-support'
 
 		if (runtimeData.connectionStatus !== 'connected') return 'fail'
 
-		const data = await runtimeData.nowAdapter.getCustomSticker()
+		const data = await runtimeData.nowAdapter.getSticker()
 		if (!data) return 'fail'
 		return data
 	}
@@ -86,7 +95,11 @@ const useStickerStore = defineStore('sticker', () => {
 	watchEffect(reload)
 
 	return {
-		stickerList: computed(() => stickers.values().toArray()),
+		stickerMap: computed(() => stickerMaps),
+		length: computed(() => {
+			if (state.value !== 'ok') return 0
+			return allStickers.size
+		}),
 		state: computed(() => state.value),
 		recent: recentList,
 		recordRecent,

@@ -123,22 +123,19 @@
 			<div class="emoji-like-body">
 				<TransitionGroup name="emoji-like">
 					<template
-						v-for="(info, id) in msg.emojis as Record<
-							string,
-							string[]
-						>"
-						:key="'respond-' + msg.uuid + '-' + id"
+						v-for="{ emoji, users } in msg.emojis.values()"
+						:key="emoji.id"
 					>
 						<div
 							:class="{
 								'me-send':
 									runtimeData.loginInfo &&
-									info.includes(runtimeData.loginInfo?.uin),
+									users.includes(runtimeData.loginInfo?.uin),
 							}"
-							@click="emit('emojiClick', id as string, msg)"
+							@click="msg.toggleReactEmoji(emoji)"
 						>
-							<EmojiFace :emoji="Emoji.get(Number(id))" />
-							<span>{{ info.length }}</span>
+							<EmojiFace :emoji="emoji" />
+							<span>{{ users.length }}</span>
 						</div>
 					</template>
 				</TransitionGroup>
@@ -165,7 +162,6 @@
 import EmojiFace from '@renderer/components/EmojiFace.vue'
 
 import { MenuEventData } from '@renderer/function/elements/information'
-import Emoji from '@renderer/function/model/emoji'
 import { Msg, SelfMsg } from '@renderer/function/model/msg'
 import { User } from '@renderer/function/model/user'
 import {
@@ -203,7 +199,6 @@ const emit = defineEmits<{
 	leftMove: [msg: Msg]
 	rightMove: [msg: Msg]
 	senderDoubleClick: [user: User]
-	emojiClick: [id: string, msg: Msg]
 	imageLoaded: [height: number]
 }>()
 

@@ -1,4 +1,5 @@
 import { Msg } from '@renderer/function/model/msg'
+import type { Emoji } from '@renderer/function/model/emoji'
 import { ForwardSeg, ImgSeg, FileSeg } from '@renderer/function/model/segs'
 import {
 	GroupSession,
@@ -215,20 +216,28 @@ export default class LagrangeOneBot
 		)
 	}
 	@api
-	async getCustomSticker(): Promise<StickerData[] | undefined> {
+	async getSticker(): Promise<Map<string, StickerData[]> | undefined> {
 		const data: LgrObGetCustomFace = await this.connector.send(
 			'fetch_custom_face',
 			{},
 		)
 
 		if (!data?.data) return undefined
-		return data.data
-			.filter((url): url is string => typeof url === 'string' && !!url)
-			.map((url) => ({
-				id: url,
-				resource: ResourceManager.createData(url),
-				name: '[动画表情]',
-			}))
+		return new Map([
+			[
+				'收藏的表情',
+				data.data
+					.filter(
+						(url): url is string =>
+							typeof url === 'string' && !!url,
+					)
+					.map((url) => ({
+						id: url,
+						resource: ResourceManager.createData(url),
+						name: '[动画表情]',
+					})),
+			],
+		])
 	}
 	//#endregion
 	//#region == 消息相关 ======================
@@ -343,16 +352,22 @@ export default class LagrangeOneBot
 		return true
 	}
 	@api
-	async setResponse(
+	async setReaction(
 		msg: Msg,
-		emojiId: string,
-		add?: boolean,
+		emoji: Emoji,
+		action: 'append' | 'remove',
 	): Promise<true | undefined> {
+		const id = this.getFaceIdFromEmoji(emoji)
+		if (!id)
+			throw new Error(
+				`[Lagrange Adapter] 无法解析 QQ 表情 id：${emoji.id}`,
+			)
+
 		await this.connector.send('set_group_reaction', {
 			group_id: msg.session!.id,
 			message_id: msg.message_id,
-			code: emojiId,
-			is_add: add, // 默认为添加表情
+			code: id.toString(),
+			is_add: action === 'append',
 		})
 		return true
 	}

@@ -8,7 +8,7 @@ import {
 	DeleteSeg,
 	EmphasisSeg,
 	ErrorSeg,
-	FaceSeg,
+	EmojiSeg,
 	FileSeg,
 	ForwardSeg,
 	HeadingSeg,
@@ -31,7 +31,6 @@ import {
 import ErrorSegComp from '@renderer/components/msg-component/ErrorSegComp.vue'
 import UnknownSegComp from '@renderer/components/msg-component/UnknownSegComp.vue'
 import ImgSegComp from '@renderer/components/msg-component/ImgSegComp.vue'
-import FaceSegComp from '@renderer/components/msg-component/FaceSegComp.vue'
 import AtSegComp from '@renderer/components/msg-component/AtSegComp.vue'
 import AtAllSegComp from '@renderer/components/msg-component/AtAllSegComp.vue'
 import FileSegComp from '@renderer/components/msg-component/FileSegComp.vue'
@@ -55,6 +54,7 @@ import StrongSegComp from '@root/src/renderer/src/components/msg-component/Stron
 import TableSegComp from '@root/src/renderer/src/components/msg-component/TableSegComp.vue'
 import ThematicBreakSegComp from '@root/src/renderer/src/components/msg-component/ThematicBreakSegComp.vue'
 import ButtonSegComp from '@root/src/renderer/src/components/msg-component/ButtonSegComp.vue'
+import EmojiSegComp from '@root/src/renderer/src/components/msg-component/EmojiSegComp.vue'
 
 const { segs, showToMe = false } = defineProps<{
 	segs: Seg[]
@@ -150,7 +150,7 @@ const runtimeData = useRuntimeData()
 			:seg="seg"
 			@image-loaded="(height) => emit('imageLoaded', height)"
 		/>
-		<FaceSegComp v-else-if="seg instanceof FaceSeg" :seg="seg" />
+		<EmojiSegComp v-else-if="seg instanceof EmojiSeg" :seg="seg" />
 		<AtSegComp
 			v-else-if="seg instanceof AtSeg"
 			:seg="seg"

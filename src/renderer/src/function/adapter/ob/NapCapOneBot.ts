@@ -1,6 +1,7 @@
 import { GroupFile, GroupFileFolder } from '@renderer/function/model/file'
 import { Msg } from '@renderer/function/model/msg'
 import { FileSeg, ForwardSeg, ImgSeg } from '@renderer/function/model/segs'
+import type { Emoji } from '@renderer/function/model/emoji'
 import {
 	GroupSession,
 	Session,
@@ -25,7 +26,7 @@ import {
 	MsgData,
 	PokeEventData,
 	ResourceData,
-	ResponseEventData,
+	ReactionEventData,
 	StickerData,
 	UserData,
 } from '@renderer/function/adapter/interface'
@@ -239,20 +240,28 @@ export default class NapCapOneBot extends OneBotAdapter {
 		)
 	}
 	@api
-	async getCustomSticker(): Promise<StickerData[] | undefined> {
+	async getSticker(): Promise<Map<string, StickerData[]> | undefined> {
 		const data: NcObFetchCustomFace = await this.connector.send(
 			'fetch_custom_face',
 			{ count: 500 },
 		)
 
 		if (!data?.data) return undefined
-		return data.data
-			.filter((url): url is string => typeof url === 'string' && !!url)
-			.map((url) => ({
-				id: url,
-				resource: ResourceManager.createData(url),
-				name: '[动画表情]',
-			}))
+		return new Map([
+			[
+				'收藏的表情',
+				data.data
+					.filter(
+						(url): url is string =>
+							typeof url === 'string' && !!url,
+					)
+					.map((url) => ({
+						id: url,
+						resource: ResourceManager.createData(url),
+						name: '[动画表情]',
+					})),
+			],
+		])
 	}
 	//#endregion
 	//#region == 消息相关 ======================
@@ -342,15 +351,19 @@ export default class NapCapOneBot extends OneBotAdapter {
 		return true
 	}
 	@api
-	async setResponse(
+	async setReaction(
 		msg: Msg,
-		emojiId: string,
-		add?: boolean,
+		emoji: Emoji,
+		action: 'append' | 'remove',
 	): Promise<true | undefined> {
+		const id = this.getFaceIdFromEmoji(emoji)
+		if (!id)
+			throw new Error(`[NapCat Adapter] 无法解析 QQ 表情 id：${emoji.id}`)
+
 		await this.connector.send('set_msg_emoji_like', {
 			message_id: msg.message_id,
-			emoji_id: emojiId,
-			set: add, // 默认为添加表情
+			emoji_id: id.toString(),
+			set: action === 'append',
 		})
 		return true
 	}
@@ -788,9 +801,12 @@ export default class NapCapOneBot extends OneBotAdapter {
 	}
 	async groupMsgEmojiLikeEvent(
 		event: NcObGroupMsgEmojiLikeEvent,
-	): Promise<ResponseEventData> {
+	): Promise<ReactionEventData | undefined> {
+		const like = event.likes?.[0]
+		if (!like) return undefined
+
 		return {
-			type: 'response',
+			type: 'reaction',
 			session: {
 				id: event.group_id.toString(),
 				type: 'group',
@@ -800,8 +816,8 @@ export default class NapCapOneBot extends OneBotAdapter {
 				event.group_id,
 			),
 			message_id: event.message_id.toString(),
-			emojiId: event.likes[0].emoji_id,
-			add: true,
+			emoji: this.createEmojiDataFromRawId(like.emoji_id),
+			action: 'append',
 			time: event.time,
 		}
 	}

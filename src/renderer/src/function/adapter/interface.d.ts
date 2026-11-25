@@ -17,6 +17,7 @@ import {
 import { Member, User } from '@renderer/function/model/user'
 import { Gender, Role } from '@renderer/function/adapter/enmu'
 import { Seg } from '@renderer/function/model/segs'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 declare const brand: unique symbol
 
@@ -151,10 +152,14 @@ export interface AdapterInterface {
 		group: GroupSession,
 	): Promise<ImportantMsgData[] | undefined>
 	/**
+	 * 获取表情
+	 */
+	getEmoji?(): Promise<Map<string, EmojiData[]> | undefined>
+	/**
 	 * 获取用户自定义表情
 	 * @returns 表情图片地址列表；undefined 表示加载失败
 	 */
-	getCustomSticker?(): Promise<StickerData[] | undefined>
+	getSticker?(): Promise<Map<string, StickerData[]> | undefined>
 	/**
 	 * 获取资源实例
 	 * @param id 资源 ID
@@ -267,14 +272,14 @@ export interface AdapterInterface {
 	/**
 	 * 设置消息表情响应
 	 * @param msg 要设置表情的消息
-	 * @param emojiId 表情ID
-	 * @param add 是否添加表情,如果为false则表示删除表情
+	 * @param emoji 表情
+	 * @param action 行为
 	 * @returns 返回是否成功
 	 */
-	setResponse?(
+	setReaction?(
 		msg: Msg,
-		emojiId: string,
-		add?: boolean,
+		emoji: Emoji,
+		action: 'append' | 'remove',
 	): Promise<true | undefined>
 	//#endregion
 
@@ -498,7 +503,7 @@ export type MessageEventType =
 	| 'poke'
 	| 'join'
 	| 'leave'
-	| 'response'
+	| 'reaction'
 export type SessionEventType = MessageEventType
 export type EventType = SessionEventType | 'unknown'
 export interface EventData {
@@ -522,12 +527,12 @@ export interface MessageEventData extends SessionEventData {
 /**
  * 表情回应事件数据
  */
-export interface ResponseEventData extends MessageEventData {
-	type: 'response' // 事件类型
+export interface ReactionEventData extends MessageEventData {
+	type: 'reaction' // 事件类型
 	operator: UserData // 操作者
 	message_id: string // 被响应的消息ID
-	emojiId: string // 表情ID
-	add: boolean // 是否添加表情,如果为false则表示删除表情
+	emoji: EmojiData // 表情ID
+	action: 'append' | 'remove' // 添加还是删除
 }
 /**
  * 新消息事件
@@ -715,9 +720,8 @@ export interface ImgSegData extends SegData {
 	height?: number // 图片高度
 }
 export interface FaceSegData extends SegData {
-	type: 'face' // 消息段类型
-	text?: string // 文本描述
-	id: string // 表情ID
+	type: 'emoji' // 消息段类型
+	face: EmojiData // 表情数据
 }
 export interface AtSegData extends SegData {
 	type: 'at' // 消息段类型
@@ -819,4 +823,19 @@ export interface StickerData {
 	width?: number
 	height?: number
 }
+
+export interface TextEmojiData {
+	id: string // id
+	type: 'text' // 类型
+	name: string // 名称
+	content?: string // 内容
+}
+
+export interface ImageEmojiData {
+	id: string // id
+	type: 'image' // 类型
+	name: string // 名称
+	content?: Resource // 内容
+}
+export type EmojiData = TextEmojiData | ImageEmojiData
 //#endregion

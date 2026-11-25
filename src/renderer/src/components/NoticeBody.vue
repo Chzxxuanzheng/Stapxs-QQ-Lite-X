@@ -90,7 +90,7 @@
 			</template>
 		</div>
 		<!-- 表情回应 -->
-		<div v-else-if="notice instanceof ResponseNotice">
+		<div v-else-if="notice instanceof ReactionNotice">
 			<NoticeUser :user="notice.operator" />
 			<span>{{ $t('回应了') }}</span>
 			<NoticeUser :user="notice.user" />
@@ -106,7 +106,7 @@
 				{{ $t('消息') }}
 			</button>
 			<span>:</span>
-			<EmojiFace :emoji="Emoji.get(notice.emojiId)" />
+			<EmojiFace :emoji="notice.emoji" />
 		</div>
 		<!-- #endregion -->
 
@@ -130,7 +130,6 @@
 </template>
 
 <script setup lang="ts">
-import Emoji from '@renderer/function/model/emoji'
 import {
 	BanLiftNotice,
 	BanNotice,
@@ -141,7 +140,7 @@ import {
 	Notice,
 	PokeNotice,
 	RecallNotice,
-	ResponseNotice,
+	ReactionNotice,
 	TimeNotice,
 } from '@renderer/function/model/notice'
 import { scrollToMsg } from '@renderer/function/utils/appUtil'

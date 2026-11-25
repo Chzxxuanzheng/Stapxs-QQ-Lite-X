@@ -1148,6 +1148,13 @@ button.chat-hr-note {
     width: 100%;
 }
 
+img.emoji-face {
+	width: 1.5rem;
+	height: 1.5rem;
+	display: inline-block;
+	margin: 0 2px -5px;
+}
+
 .fade-out-in-enter-active,
 .fade-out-in-leave-active {
 	transition: opacity 0.3s ease;

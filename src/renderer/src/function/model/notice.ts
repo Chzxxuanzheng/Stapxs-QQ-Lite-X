@@ -15,18 +15,18 @@ import type {
 	MessageEventType,
 	PokeEventData,
 	RecallEventData,
-	ResponseEventData,
+	ReactionEventData,
 	SessionData,
 	UserData,
 } from '@renderer/function/adapter/interface'
 import useRuntimeData from '@renderer/state/runtimeData'
-import Emoji from '@renderer/function/model/emoji'
 import { Message } from '@renderer/function/model/message'
 import { Msg } from '@renderer/function/model/msg'
 import { ProxyUrl } from '@renderer/function/model/proxyUrl'
 import { GroupSession, Session } from '@renderer/function/model/session'
 import { User } from '@renderer/function/model/user'
 import { autoReactive, formatTime } from '@renderer/function/model/utils'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 export abstract class Notice extends Message {
 	abstract readonly type: string
@@ -316,20 +316,20 @@ export class LeaveNotice extends ReceivedNotice {
 	}
 }
 
-export class ResponseNotice extends ReceivedNotice {
-	override readonly type = 'response'
+export class ReactionNotice extends ReceivedNotice {
+	override readonly type = 'reaction'
 	user: User
 	operator: User
-	emojiId: number
+	emoji: Emoji
 	msg: Msg
-	constructor(data: ResponseEventData) {
+	constructor(data: ReactionEventData) {
 		super(data)
 		const msg = this.session.getMsgById(data.message_id)
 		if (!msg) throw new Error('找不到对应的消息')
 		this.user = msg.sender
 		this.msg = msg
 		this.operator = this.getUser(data.operator)
-		this.emojiId = Number(data.emojiId)
+		this.emoji = new Emoji(data.emoji)
 	}
 
 	override get fromMe(): boolean {
@@ -356,9 +356,9 @@ export class ResponseNotice extends ReceivedNotice {
 		if (this.user.user_id === runtimeData.loginInfo?.uin) out += $t('你')
 		else out += this.user.name
 		out += $t('的消息:')
-		const emoji = Emoji.get(this.emojiId)
-		if (emoji?.type === 'emoji') out += `${emoji.value}`
-		else out += '[' + $t('表情') + ']'
+		if (this.emoji.type === 'text' && this.emoji.content)
+			out += `${this.emoji.content}`
+		else out += '[' + this.emoji.name + ']'
 		return out
 	}
 }

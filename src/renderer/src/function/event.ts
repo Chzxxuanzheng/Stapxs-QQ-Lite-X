@@ -20,7 +20,7 @@ import {
 	MsgEvent,
 	PokeEvent,
 	RecallEvent,
-	ResponseEvent,
+	ReactionEvent,
 } from '@renderer/function/model/event'
 import { Session } from '@renderer/function/model/session'
 import { newMsg, recallMsg } from '@renderer/function/msg'
@@ -102,13 +102,13 @@ eventHandle('leave', async (event: LeaveEvent) => {
 })
 
 // 表情回应
-eventHandle('response', async (event: ResponseEvent) => {
+eventHandle('reaction', async (event: ReactionEvent) => {
 	const runtimeData = useRuntimeData()
 	if (runtimeData.sysConfig.close_respond) return
-	event.msg.setEmoji(event.emojiId, event.operator.user_id, event.add)
+	event.msg.setReactEmoji(event.emoji, event.operator, event.action)
 
 	// 显示消息回应
-	if (!event.add) return
+	if (event.action === 'append') return
 	switch (runtimeData.sysConfig.show_response_message) {
 		case 'none':
 			return

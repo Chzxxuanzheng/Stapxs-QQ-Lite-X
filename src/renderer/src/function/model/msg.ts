@@ -33,6 +33,7 @@ import { sendStatEvent } from '@renderer/function/utils/appUtil'
 import { Role } from '@renderer/function/adapter/enmu'
 import { TimeoutSet } from '@renderer/function/utils/baseUtil'
 import { LinkInfo, parseLinks } from '@renderer/function/utils/linkViewUtil'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 type IconData = { icon: string; rotate: boolean; desc: string; color: string }
 
@@ -76,7 +77,9 @@ export class Msg extends Message {
 	 * key: 表情id
 	 * value: 操作者uid列表
 	 */
-	emojis = shallowReactive<{ [emojiId: string]: string[] }>({})
+	emojis = shallowReactive(
+		new Map<string, { emoji: Emoji; users: string[] }>(),
+	)
 	/**
 	 * 是否为已删除消息
 	 */
@@ -263,26 +266,70 @@ export class Msg extends Message {
 		return false
 	}
 
+	async toggleReactEmoji(emoji: Emoji): Promise<boolean> {
+		const me = this.session?.getMe()
+		if (!me) {
+			popInfo.error('获取自己信息失败！')
+			return false
+		}
+
+		const userList = this?.emojis.get(emoji.id)?.users
+
+		if (!userList) return false
+
+		const hasSend = userList?.includes(me.user_id) ?? false
+		const action = hasSend ? 'remove' : 'append'
+
+		return await this.setReactEmoji(emoji, me, action)
+
+		// 25年的非物质文化遗产：
+		// lgr 贴表情不会根据是否已经有了做判断,而且我拿不到 emoji_id,不知道也没有已经贴上去了
+		// 所以采用这个逻辑,添加成功按贴表情成功处理,否则尝试移除表情
+	}
+
 	/**
 	 * 设置表情
-	 * @param id 表情id
-	 * @param add 是否添加
+	 * @param emoji 表情id
+	 * @param operator 操作者
+	 * @param action 添加/移除
 	 */
-	setEmoji(id: string, operation_id: string, add: boolean): void {
-		const emojiData = this.emojis[id] ?? []
-		if (add) {
-			if (emojiData.includes(operation_id)) return
-			emojiData.push(operation_id)
+	async setReactEmoji(
+		emoji: Emoji,
+		operator: User,
+		action: 'append' | 'remove',
+	): Promise<boolean> {
+		const runtimeData = useRuntimeData()
+		if (!runtimeData.nowAdapter?.setReaction) {
+			popInfo.error('当前适配器不支持贴表情')
+			return false
+		}
+
+		const promise = await runtimeData.nowAdapter.setReaction(
+			this,
+			emoji,
+			action,
+		)
+
+		const id = emoji.id
+		const emojiData = this.emojis.get(id) ?? {
+			emoji,
+			users: [],
+		}
+		if (action === 'append') {
+			if (emojiData.users.includes(operator.user_id)) return false
+			emojiData.users.push(operator.user_id)
 		} else {
-			const index = emojiData.indexOf(operation_id)
-			if (index === -1) return
-			emojiData.splice(index, 1)
-			if (emojiData.length === 0) {
-				delete this.emojis[id]
-				return
+			const index = emojiData.users.indexOf(operator.user_id)
+			if (index === -1) return false
+			emojiData.users.splice(index, 1)
+			if (emojiData.users.length === 0) {
+				this.emojis.delete(id)
+				return false
 			}
 		}
-		this.emojis[id] = [...emojiData]
+		this.emojis.set(id, emojiData)
+
+		return (await promise) ?? false
 	}
 
 	serializeData(): MsgData {

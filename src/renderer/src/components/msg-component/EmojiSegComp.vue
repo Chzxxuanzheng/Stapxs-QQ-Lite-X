@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { FaceSeg } from '@renderer/function/model/segs'
+import { EmojiSeg } from '@renderer/function/model/segs'
 import EmojiFace from '@renderer/components/EmojiFace.vue'
 
 const { seg } = defineProps<{
-	seg: FaceSeg
+	seg: EmojiSeg
 }>()
 </script>
 
 <template>
-	<EmojiFace :emoji="seg.face" class="msg-face msg-inline" />
+	<span class="msg-face msg-inline"><EmojiFace :emoji="seg.face" /></span>
 </template>

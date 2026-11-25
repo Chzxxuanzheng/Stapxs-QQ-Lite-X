@@ -57,7 +57,6 @@
 				@image-loaded="imgLoadedScroll"
 				@left-move="replyMsg"
 				@sender-double-click="(user) => sendPoke(user)"
-				@emoji-click="changeRespond"
 			/>
 		</div>
 
@@ -362,7 +361,6 @@ function showMsgMenu(data: MenuEventData, msg: Msg): Promise<void> {
 				session: chat,
 				msg: msg,
 				eventData: data,
-				changeRespondFunc: changeRespond,
 				replyMsgFunc: replyMsg,
 				intoMultiselectFunc: intoMultiselect,
 			},
@@ -407,30 +405,6 @@ function replyMsg(msg: Msg) {
 	}
 
 	chat.inputMsg.setReply(msg)
-}
-
-/**
- * 发送消息回应
- * @param num
- */
-async function changeRespond(id: string, msg: Msg) {
-	if (!runtimeData.nowAdapter?.setResponse) {
-		popInfo.error($t('当前适配器不支持表情回应'))
-		return
-	}
-
-	if (!runtimeData.loginInfo) throw new Error('未登录')
-
-	const hasSend =
-		msg?.emojis[id]?.includes(runtimeData.loginInfo.uin) ?? false
-
-	// lgr 贴表情不会根据是否已经有了做判断,而且我拿不到 emoji_id,不知道也没有已经贴上去了
-	// 所以采用这个逻辑,添加成功按贴表情成功处理,否则尝试移除表情
-
-	const re = await runtimeData.nowAdapter.setResponse(msg, id, !hasSend)
-
-	if (!re) return
-	msg.setEmoji(id, runtimeData.loginInfo.uin, !hasSend)
 }
 //#endregion
 
