@@ -267,6 +267,12 @@ export class Msg extends Message {
 	}
 
 	async toggleReactEmoji(emoji: Emoji): Promise<boolean> {
+		const runtimeData = useRuntimeData()
+		if (!runtimeData.nowAdapter?.setReaction) {
+			popInfo.error('当前适配器不支持贴表情')
+			return false
+		}
+
 		const me = this.session?.getMe()
 		if (!me) {
 			popInfo.error('获取自己信息失败！')
@@ -274,13 +280,18 @@ export class Msg extends Message {
 		}
 
 		const userList = this?.emojis.get(emoji.id)?.users
-
-		if (!userList) return false
-
 		const hasSend = userList?.includes(me.user_id) ?? false
 		const action = hasSend ? 'remove' : 'append'
 
-		return await this.setReactEmoji(emoji, me, action)
+		const promise = await runtimeData.nowAdapter.setReaction(
+			this,
+			emoji,
+			action,
+		)
+
+		this.setReactEmoji(emoji, me, action)
+
+		return (await promise) ?? false
 
 		// 25年的非物质文化遗产：
 		// lgr 贴表情不会根据是否已经有了做判断,而且我拿不到 emoji_id,不知道也没有已经贴上去了
@@ -293,43 +304,25 @@ export class Msg extends Message {
 	 * @param operator 操作者
 	 * @param action 添加/移除
 	 */
-	async setReactEmoji(
-		emoji: Emoji,
-		operator: User,
-		action: 'append' | 'remove',
-	): Promise<boolean> {
-		const runtimeData = useRuntimeData()
-		if (!runtimeData.nowAdapter?.setReaction) {
-			popInfo.error('当前适配器不支持贴表情')
-			return false
-		}
-
-		const promise = await runtimeData.nowAdapter.setReaction(
-			this,
-			emoji,
-			action,
-		)
-
+	setReactEmoji(emoji: Emoji, operator: User, action: 'append' | 'remove') {
 		const id = emoji.id
 		const emojiData = this.emojis.get(id) ?? {
 			emoji,
 			users: [],
 		}
 		if (action === 'append') {
-			if (emojiData.users.includes(operator.user_id)) return false
+			if (emojiData.users.includes(operator.user_id)) return
 			emojiData.users.push(operator.user_id)
 		} else {
 			const index = emojiData.users.indexOf(operator.user_id)
-			if (index === -1) return false
+			if (index === -1) return
 			emojiData.users.splice(index, 1)
 			if (emojiData.users.length === 0) {
 				this.emojis.delete(id)
-				return false
+				return
 			}
 		}
 		this.emojis.set(id, emojiData)
-
-		return (await promise) ?? false
 	}
 
 	serializeData(): MsgData {

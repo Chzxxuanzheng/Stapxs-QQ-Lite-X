@@ -115,10 +115,7 @@
 			:id="msg.sender.name"
 			@dblclick="emit('senderDoubleClick', msg.sender)"
 		/>
-		<div
-			v-if="msg.emojis && Object.keys(msg.emojis).length > 0"
-			class="emoji-like"
-		>
+		<div v-if="msg.emojis && msg.emojis.size > 0" class="emoji-like">
 			<div class="emoji-space" />
 			<div class="emoji-like-body">
 				<TransitionGroup name="emoji-like">
