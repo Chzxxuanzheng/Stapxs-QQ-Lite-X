@@ -34,6 +34,7 @@ import { ensurePopBox } from '@renderer/function/utils/popBox'
 import app from '@renderer/main'
 import { shallowReactive } from 'vue'
 import useRuntimeData from '@renderer/state/runtimeData'
+import { useMenuController } from '@root/src/renderer/src/function/composable/inject/useMenuController'
 
 //#region == 变量声明 ============================================
 const menuDisplay = shallowReactive({
@@ -48,10 +49,8 @@ const { user, session, sendPokeFunc, setAtFunc } = defineProps<{
 	sendPokeFunc: (member: Member) => void
 	setAtFunc: (user: User) => void
 }>()
-const emit = defineEmits<{
-	close: [arg?: any]
-}>()
 const runtimeData = useRuntimeData()
+const controller = useMenuController()
 
 init()
 //#endregion
@@ -84,7 +83,7 @@ function init() {
 
 function setAt() {
 	setAtFunc(user)
-	emit('close')
+	controller?.close()
 }
 
 function sendPoke() {
@@ -102,7 +101,7 @@ async function removeUser() {
 
 	if (!ensure) return
 
-	emit('close')
+	controller?.close()
 
 	if (!runtimeData.nowAdapter?.kickMember) {
 		popInfo.error($t('当前适配器不支持移除成员'))

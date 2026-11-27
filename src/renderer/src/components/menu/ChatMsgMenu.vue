@@ -124,9 +124,7 @@ const {
 	intoMultiselectFunc: (msg: Msg) => void
 }>()
 
-const emit = defineEmits<{
-	close: [arg?: any]
-}>()
+const controller = useMenuController()
 
 const runtimeData = useRuntimeData()
 
@@ -220,7 +218,7 @@ function init(): void {
  */
 function changeRespond(id: string, respondedMsg: Msg) {
 	changeRespondFunc!(id, respondedMsg)
-	emit('close')
+	controller?.close()
 }
 
 /**
@@ -231,7 +229,7 @@ function forwardSelf() {
 		session!,
 		msg.message.map((item) => item.copy()),
 	)
-	emit('close')
+	controller?.close()
 }
 /**
  * 回复
@@ -241,7 +239,7 @@ function menuReplyMsg(closeMenu = true) {
 	replyMsgFunc!(msg)
 	// 关闭消息菜单
 	if (closeMenu) {
-		emit('close')
+		controller?.close()
 	}
 }
 /**
@@ -249,14 +247,14 @@ function menuReplyMsg(closeMenu = true) {
  */
 function showForWard() {
 	singleForward([msg])
-	emit('close')
+	controller?.close()
 }
 /**
  * 多选
  */
 function intoMultipleSelect() {
 	intoMultiselectFunc(msg)
-	emit('close')
+	controller?.close()
 }
 /**
  * 复制选中的消息
@@ -266,7 +264,7 @@ function copyMsg() {
 		.then(() => popInfo.info($t('复制成功')))
 		.catch(() => popInfo.error($t('复制失败')))
 
-	emit('close')
+	controller?.close()
 }
 /**
  * 复制缓存的选中的文本
@@ -278,7 +276,7 @@ function copySelectMsg() {
 		.then(() => popInfo.info($t('复制成功')))
 		.catch(() => popInfo.error($t('复制失败')))
 
-	emit('close')
+	controller?.close()
 }
 /**
  * 复制图片
@@ -287,7 +285,7 @@ async function copyImg() {
 	if (!menuDisplay.downloadImg) return
 
 	// 关闭菜单
-	emit('close')
+	controller?.close()
 
 	// 类型白名单
 	const typeWhiteList = ['image/png', 'image/svg+xml']
@@ -334,7 +332,7 @@ async function copyImg() {
  * 下载选中的图片
  */
 function downloadImg() {
-	emit('close')
+	controller?.close()
 	downloadFile(
 		imgUrl.value,
 		'img.png',
@@ -352,7 +350,7 @@ async function recallMsg() {
 	}
 
 	// 关闭消息菜单
-	emit('close')
+	controller?.close()
 
 	await runtimeData.nowAdapter.recallMsg(msg as Msg)
 }
@@ -366,7 +364,7 @@ async function reedit() {
 	}
 
 	// 关闭消息菜单
-	emit('close')
+	controller?.close()
 
 	if (!(msg instanceof Msg)) {
 		popInfo.error($t('消息数据异常'))
@@ -386,7 +384,7 @@ async function reedit() {
  * 删除消息
  */
 async function deleteMsg() {
-	emit('close')
+	controller?.close()
 
 	if (!(await ensurePopBox($t('要删除这条消息吗？')))) return
 	session!.removeMsg(msg)

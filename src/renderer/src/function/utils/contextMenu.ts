@@ -14,6 +14,7 @@ import { VueCompData } from '@renderer/function/elements/vueComp'
 
 export interface ContextMenuData {
 	id: string
+	keyId: string
 	pos: { x: number; y: number }
 	compData: VueCompData<Component>
 	controller: ContextMenuController
@@ -22,6 +23,10 @@ export interface ContextMenuData {
 export type ContextMenuController = {
 	finish: Promise<any>
 	close: (ret?: any) => void
+	jump: <T extends Component>(
+		pos: { x: number; y: number },
+		next: VueCompData<T>,
+	) => void
 }
 
 export const resolveMap = new Map<string, (arg?: any) => void>()
@@ -39,12 +44,14 @@ export function openContextMenu<T extends Component>(
 	compData: VueCompData<T>,
 ): ContextMenuController {
 	const id = crypto.randomUUID()
+	const keyId = crypto.randomUUID()
 	const controller = contextControllerMaker(id)
 	contextMenus.value = [
 		...contextMenus.value,
 		{
 			id,
 			pos,
+			keyId,
 			compData,
 			controller,
 		},
@@ -65,6 +72,27 @@ export function closeContextMenu(id: string, ret?: any): void {
 	contextMenus.value = contextMenus.value.filter((menu) => menu.id !== id)
 }
 
+function jumpContextMenu<T extends Component>(
+	id: string,
+	pos: { x: number; y: number },
+	next: VueCompData<T>,
+) {
+	const index = contextMenus.value.findIndex((i) => i.id === id)
+	if (index === -1) {
+		closeContextMenu(id)
+		throw new Error(`无法找到 ID 为 ${id} 的右键菜单`)
+	}
+
+	const data = contextMenus.value[index]!
+	const menus = contextMenus.value.filter((menu) => menu.id !== id)
+
+	data.pos = pos
+	data.compData = next
+	data.keyId = crypto.randomUUID()
+
+	contextMenus.value = [...menus, data]
+}
+
 /**
  * 创建一个右键菜单控制器
  * @param id 对应的id
@@ -76,6 +104,7 @@ function contextControllerMaker(id: string): ContextMenuController {
 	return {
 		finish: promise,
 		close: (ret?: any) => closeContextMenu(id, ret),
+		jump: (pos, next) => jumpContextMenu(id, pos, next),
 	}
 }
 

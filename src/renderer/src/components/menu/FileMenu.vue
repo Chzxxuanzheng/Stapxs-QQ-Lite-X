@@ -60,6 +60,7 @@ import { popInfo } from '@renderer/function/base'
 import { ensurePopBox, inputPopBox } from '@renderer/function/utils/popBox'
 import { Role } from '@renderer/function/adapter/enmu'
 import useRuntimeData from '@renderer/state/runtimeData'
+import { useMenuController } from '@root/src/renderer/src/function/composable/inject/useMenuController'
 
 //#region == 声明变量 ================================================================
 const $t = i18n.global.t
@@ -72,10 +73,8 @@ const displayTag = shallowReactive({
 	rename: false,
 })
 const { file } = defineProps<{ file: GroupFile | GroupFileFolder }>()
-const emit = defineEmits<{
-	close: [arg?: any]
-}>()
 const runtimeData = useRuntimeData()
+const controller = useMenuController()
 init()
 //#endregion
 
@@ -103,16 +102,10 @@ async function init(): Promise<void> {
 }
 
 function close(): void {
-	emit('close')
+	controller?.close()
 }
 
 function download(): void {
-	// 不具备跨域能力时禁止下载
-	if (!runtimeData.tags.canCors) {
-		popInfo.error($t('当前环境无法跨域下载文件，请先在设置中配置跨域代理'))
-		close()
-		return
-	}
 	;(file as GroupFile)?.download()
 	close()
 }

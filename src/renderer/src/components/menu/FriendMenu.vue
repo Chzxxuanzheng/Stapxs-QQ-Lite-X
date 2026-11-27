@@ -89,6 +89,7 @@ import { i18n } from '@renderer/main'
 import ConfigBox from '@renderer/components/popBox/ConfigBox.vue'
 import SelectBox from '@renderer/components/popBox/SelectBox.vue'
 import { markRaw, shallowReactive, ShallowReactive } from 'vue'
+import { useMenuController } from '@root/src/renderer/src/function/composable/inject/useMenuController'
 
 //#region == 声明变量 ================================================================
 const $t = i18n.global.t
@@ -126,9 +127,7 @@ const { from, session, box } = defineProps<{
 	session?: Session
 	box?: SessionBox
 }>()
-const emit = defineEmits<{
-	close: [arg?: any]
-}>()
+const controller = useMenuController()
 init()
 //#endregion
 
@@ -291,15 +290,15 @@ function getTarget(): Session | SessionBox {
 
 function clickTop() {
 	getTarget().setAlwaysTop(true)
-	emit('close')
+	controller?.close()
 }
 function clickCancelTop() {
 	getTarget().setAlwaysTop(false)
-	emit('close')
+	controller?.close()
 }
 function clickRemove() {
 	getTarget().unactive()
-	emit('close')
+	controller?.close()
 }
 function clickReload() {
 	const target = getTarget() as Session
@@ -307,25 +306,25 @@ function clickReload() {
 	setTimeout(() => {
 		target.activate()
 	}, 1000)
-	emit('close')
+	controller?.close()
 }
 function clickReaded() {
 	getTarget().setRead('cmd')
-	emit('close')
+	controller?.close()
 }
 function clickRead() {
 	if (!session) return
 	const target = session
 	target.showNotice = true
-	emit('close')
+	controller?.close()
 }
 function clickNoticeOpen() {
 	;(getTarget() as GroupSession)?.setNotice(true)
-	emit('close')
+	controller?.close()
 }
 function clickNoticeClose() {
 	;(getTarget() as GroupSession)?.setNotice(false)
-	emit('close')
+	controller?.close()
 }
 function clickPutInBox() {
 	popBox({
@@ -339,7 +338,7 @@ function clickPutInBox() {
 			},
 		],
 	})
-	emit('close')
+	controller?.close()
 }
 function clickConfigBox() {
 	popBox({
@@ -353,21 +352,21 @@ function clickConfigBox() {
 			},
 		],
 	})
-	emit('close')
+	controller?.close()
 }
 function clickLeaveBox() {
 	if (box && session) {
 		box.removeSession(session)
 		SessionBox.saveData()
 	}
-	emit('close')
+	controller?.close()
 }
 function clickDeleteBox() {
 	const target = getTarget() as SessionBox
 	ensurePopBox($t('确定要删除收纳盒吗？它会永远消失的！')).then((ensure) => {
 		if (ensure) target.remove()
 	})
-	emit('close')
+	controller?.close()
 }
 //#endregion
 </script>

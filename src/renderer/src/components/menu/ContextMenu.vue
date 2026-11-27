@@ -17,17 +17,18 @@
 			v-bind="compData.props"
 			v-model="model"
 			v-on="compData.emit || {}"
-			@close="controller.close"
 		/>
 	</div>
 </template>
 <script setup lang="ts">
 import { useEventListener } from '@renderer/function/composable/useEventListener'
 import { ContextMenuData } from '@renderer/function/utils/contextMenu'
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, provide, useTemplateRef } from 'vue'
 
 //#region == 声明变量 ===============================================
 const { pos, id, compData, controller } = defineProps<ContextMenuData>()
+
+provide('menu-controller', controller)
 
 const content = useTemplateRef<HTMLElement>('content')
 
