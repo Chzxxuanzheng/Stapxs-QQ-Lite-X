@@ -212,6 +212,11 @@ h6.msg-heading {
     margin: 0;
 }
 
+.special .msg-blockquote {
+    color: var(--color-font-1-r);
+    border-left: 3px solid var(--color-font-r);
+}
+
 .msg-button {
 	all: unset;
 	color: var(--color-main);
