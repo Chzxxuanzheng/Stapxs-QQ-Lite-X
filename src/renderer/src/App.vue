@@ -10,7 +10,7 @@
 			<div class="main-box">
 				<Chat
 					v-if="
-						runtimeData.connectionStatus !== 'disconnected' &&
+						runtimeData.connectionStatus === 'connected' &&
 						runtimeData.nowChat
 					"
 					ref="chat"
