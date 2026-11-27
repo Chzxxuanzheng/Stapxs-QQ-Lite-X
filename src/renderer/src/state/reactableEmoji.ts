@@ -10,7 +10,7 @@ import { computed, shallowReactive, shallowRef, watchEffect } from 'vue'
 
 const useReactableEmojiStore = defineStore('reactable-emoji', () => {
 	const allEmojis = shallowReactive(new Map<string, Emoji>())
-	const faceMaps = shallowReactive(new Map<string, Emoji[]>())
+	const emojiMaps = shallowReactive(new Map<string, Emoji[]>())
 
 	const state = shallowRef<'loading' | 'ok' | 'fail' | 'no-support'>(
 		'no-support',
@@ -38,7 +38,7 @@ const useReactableEmojiStore = defineStore('reactable-emoji', () => {
 
 	function reset(data: Map<string, EmojiData[]> | undefined) {
 		allEmojis.clear()
-		faceMaps.clear()
+		emojiMaps.clear()
 		if (data === undefined) return
 		for (const name of data.keys()) {
 			const facesData = data.get(name)!
@@ -48,7 +48,7 @@ const useReactableEmojiStore = defineStore('reactable-emoji', () => {
 				allEmojis.set(face.id, face)
 				faces.push(face)
 			}
-			faceMaps.set(name, faces)
+			emojiMaps.set(name, faces)
 		}
 	}
 
@@ -83,11 +83,11 @@ const useReactableEmojiStore = defineStore('reactable-emoji', () => {
 	async function loadFace(): Promise<
 		'fail' | 'no-support' | Map<string, EmojiData[]>
 	> {
-		if (!runtimeData.nowAdapter?.getEmoji) return 'no-support'
+		if (!runtimeData.nowAdapter?.getReactableEmoji) return 'no-support'
 
 		if (runtimeData.connectionStatus !== 'connected') return 'fail'
 
-		const data = await runtimeData.nowAdapter.getEmoji()
+		const data = await runtimeData.nowAdapter.getReactableEmoji()
 		if (!data) return 'fail'
 		return data
 	}
@@ -96,19 +96,47 @@ const useReactableEmojiStore = defineStore('reactable-emoji', () => {
 		return allEmojis.get(id)
 	}
 
+	const length = computed(() => {
+		if (state.value !== 'ok') return 0
+		return allEmojis.size
+	})
+
+	const flatten = computed(() => {
+		const result: Emoji[] = []
+		const hasSet = new Set<Emoji>()
+		for (const emoji of recentList.value) {
+			hasSet.add(emoji)
+			result.push(emoji)
+		}
+
+		for (const emojiList of emojiMaps.values()) {
+			for (const emoji of emojiList) {
+				if (hasSet.has(emoji)) continue
+				hasSet.add(emoji)
+				result.push(emoji)
+			}
+		}
+
+		return result
+	})
+
 	watchEffect(reload)
 
 	return {
-		faceMap: computed(() => faceMaps),
-		length: computed(() => {
-			if (state.value !== 'ok') return 0
-			return allEmojis.size
-		}),
+		emojiMaps: computed(() => emojiMaps),
+		length,
 		state: computed(() => state.value),
 		recent: recentList,
 		recordRecent,
 		reload,
 		get,
+		shortcut: {
+			needMore: computed(() => flatten.value.length > 10),
+			list: computed(() => {
+				if (flatten.value.length <= 10) return flatten.value
+				return flatten.value.slice(0, 9)
+			}),
+		},
 	}
 })
 

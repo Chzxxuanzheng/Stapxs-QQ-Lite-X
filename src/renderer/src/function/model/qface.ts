@@ -167,13 +167,6 @@ export default class QFace {
 	}
 
 	/**
-	 * 回应表情 id
-	 */
-	static get reactableId(): readonly number[] {
-		return [...this.reactableApngId, ...this.reactableEmojiId]
-	}
-
-	/**
 	 * 表情描述
 	 */
 	get description(): string {

@@ -108,7 +108,7 @@ eventHandle('reaction', async (event: ReactionEvent) => {
 	event.msg.setReactEmoji(event.emoji, event.operator, event.action)
 
 	// 显示消息回应
-	if (event.action === 'append') return
+	if (event.action !== 'append') return
 	switch (runtimeData.sysConfig.show_response_message) {
 		case 'none':
 			return

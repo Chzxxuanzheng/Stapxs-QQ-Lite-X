@@ -607,7 +607,9 @@ textarea:focus {
     border-radius: 5px;
 }
 
-.msg-menu-body {
+.msg-menu-body,
+.reaction-shortcut-body,
+.react-emoji-menu {
     border: 1px solid var(--color-shader);
     background: rgba(var(--color-bg-rgb), 0.7);
     box-shadow: 0 0 5px var(--color-shader);
@@ -617,9 +619,14 @@ textarea:focus {
     transform: scaleY(1);
     pointer-events: all;
     min-height: unset;
+    padding: 10px;
+	color: var(--color-font);
+  	border-radius: 7px;
+}
+
+.msg-menu-body {
     min-width: 100px;
     max-width: 130px;
-    padding: 10px;
 }
 
 .chat-menu-enter-active,
@@ -627,11 +634,13 @@ textarea:focus {
     transition: transform 0.2s;
 }
 
-.chat-menu-enter-active > div > div {
+.chat-menu-enter-active .msg-menu-body,
+.chat-menu-enter-active .reaction-shortcut-body {
     animation: show-chat-menu 0.2s ease-out;
 }
 
-.chat-menu-leave-active > div > div {
+.chat-menu-leave-active .msg-menu-body,
+.chat-menu-leave-active .reaction-shortcut-body {
     animation: show-chat-menu 0.25s ease-out reverse;
 }
 
@@ -650,21 +659,6 @@ textarea:focus {
 
 .msg-menu-body > div:hover {
     background: var(--color-main);
-}
-
-/* 不具备跨域能力时禁用菜单项 */
-.msg-menu-body > div.disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-}
-
-.msg-menu-body > div.disabled:hover {
-    background: transparent;
-}
-
-.msg-menu-body > div.disabled:hover > div > svg,
-.msg-menu-body > div.disabled:hover > a {
-    color: var(--color-font);
 }
 
 .menu div.item > svg {
@@ -699,6 +693,74 @@ textarea:focus {
 
 .msg-menu-body > div:hover > a {
     color: var(--color-font-r);
+}
+
+.reaction-shortcut-body.ok {
+	display: grid;
+	grid-template-columns: repeat(5,minmax(0,1fr));
+}
+
+.reaction-shortcut-body.ok > span,
+.react-emoji-menu-content > .emoji > span {
+	margin: 2px;
+	padding: 0.1rem;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 5px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	transform-origin: bottom;
+}
+
+.reaction-shortcut-body.ok > span > *, 
+.react-emoji-menu-content > .emoji > span > * {
+	margin: 0;
+}
+
+.reaction-shortcut-body > span:hover,
+.react-emoji-menu-content > .emoji > span:hover {
+	background-color: var(--color-card-1);
+}
+
+
+.react-emoji-menu {
+	max-width: 300px;
+	max-height: 300px;
+	position: relative;
+	overflow: hidden;
+	display: flex;
+}
+
+.react-emoji-menu > #anchor {
+	position: absolute;
+	right: 0;
+	top: 50%;
+}
+
+.react-emoji-menu-content {
+	overflow-y: auto;
+	max-width: 100%;
+	max-height: 100%;
+}
+
+.react-emoji-menu-content > .title {
+	display: flex;
+}
+
+.react-emoji-menu-content > .title > span {
+    flex: 1;
+    font-size: 0.85rem;
+    color: var(--color-font-2);
+}
+
+.react-emoji-menu-content > .title > svg {
+    cursor: pointer;
+}
+
+.react-emoji-menu-content > .emoji {
+	display: grid;
+	grid-template-columns: repeat(8,minmax(0,1fr));
 }
 
 .app-msg {

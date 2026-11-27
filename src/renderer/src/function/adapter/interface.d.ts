@@ -161,6 +161,10 @@ export interface AdapterInterface {
 	 */
 	getSticker?(): Promise<Map<string, StickerData[]> | undefined>
 	/**
+	 * 获取支持贴表情的表情
+	 */
+	getReactableEmoji?(): Promise<Map<string, EmojiData[]> | undefined>
+	/**
 	 * 获取资源实例
 	 * @param id 资源 ID
 	 */

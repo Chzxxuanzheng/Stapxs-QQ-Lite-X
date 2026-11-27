@@ -523,6 +523,25 @@ export class OneBotAdapter implements AdapterInterface {
 
 		return result
 	}
+
+	/**
+	 * 获取表情回应表情
+	 */
+	@api
+	async getReactableEmoji(): Promise<Map<string, EmojiData[]> | undefined> {
+		const result = new Map<string, EmojiData[]>()
+
+		result.set(
+			'全部表情',
+			QFace.reactableApngId.map(this.createEmojiDataFromId.bind(this)),
+		)
+		result.set(
+			'Emoji表情',
+			QFace.reactableEmojiId.map(this.createEmojiDataFromId.bind(this)),
+		)
+
+		return result
+	}
 	//#endregion
 
 	//#region == 群聊相关 ======================

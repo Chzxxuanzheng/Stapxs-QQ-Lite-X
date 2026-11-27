@@ -1,35 +1,54 @@
 <template>
 	<div data-animation-name="chat-menu">
-		<div
-			v-if="session instanceof GroupSession"
-			v-show="!runtimeData.sysConfig.close_respond"
-			class="ss-card respond"
-			:class="{
-				open: unfoldResponse,
-			}"
+		<template
+			v-if="
+				!runtimeData.sysConfig.close_respond &&
+				session instanceof GroupSession
+			"
 		>
 			<div
-				@wheel="
-					!unfoldResponse
-						? (($event.currentTarget as HTMLElement).scrollLeft +=
-								$event.deltaY)
-						: ''
-				"
+				v-if="emojiStore.state === 'no-support'"
+				class="reaction-shortcut-body"
 			>
-				<EmojiFace
-					v-for="num in Emoji.responseId"
-					:key="'respond-' + num"
-					:emoji="Emoji.get(num)"
-					@click="changeRespond(String(num), msg)"
-				/>
+				<font-awesome-icon :icon="['fas', 'face-dizzy']" />
+				<span>{{ $t('当前适配器不支持') }}</span>
 			</div>
-			<font-awesome-icon
-				:icon="['fas', 'angle-up']"
-				@click="unfoldResponse = true"
-			/>
-		</div>
+			<div
+				v-else-if="emojiStore.state === 'fail'"
+				class="reaction-shortcut-body"
+			>
+				<font-awesome-icon :icon="['fas', 'face-dizzy']" />
+				<span>{{ $t('加载回复失败') }}</span>
+			</div>
+			<div
+				v-else-if="emojiStore.state === 'loading'"
+				class="reaction-shortcut-body"
+			>
+				<font-awesome-icon :icon="['fas', 'spinner']" spin />
+				<span>{{ $t('正在加载回复表情') }}</span>
+			</div>
+			<div
+				v-else-if="emojiStore.length === 0"
+				class="reaction-shortcut-body"
+			>
+				<font-awesome-icon :icon="['fas', 'face-dizzy']" />
+				<span>{{ $t('一无所有') }}</span>
+			</div>
+			<div v-else class="reaction-shortcut-body ok">
+				<span
+					v-for="emoji in emojiStore.shortcut.list"
+					class="emoji"
+					@click="reactEmoji(emoji)"
+				>
+					<EmojiFace :key="emoji.id" :emoji="emoji" />
+				</span>
+				<span @click="moreEmoji">
+					<font-awesome-icon :icon="['fas', 'plus']" />
+				</span>
+			</div>
+		</template>
 		<span id="anchor" @click.stop />
-		<div class="ss-card msg-menu-body">
+		<div class="msg-menu-body">
 			<div v-if="menuDisplay.add" @click="forwardSelf()">
 				<div><font-awesome-icon :icon="['fas', 'plus']" /></div>
 				<a>{{ $t('+ 1') }}</a>
@@ -94,45 +113,41 @@
 <script setup lang="ts">
 import { popInfo } from '@renderer/function/base'
 import { MenuEventData } from '@renderer/function/elements/information'
-import Emoji from '@renderer/function/model/emoji'
 import { Msg } from '@renderer/function/model/msg'
 import { GroupSession, Session } from '@renderer/function/model/session'
 import { downloadFile } from '@renderer/function/utils/appUtil'
 import { sendMsgRaw, singleForward } from '@renderer/function/utils/msgUtil'
 import { copyToClipboard } from '@renderer/function/utils/systemUtil'
 import app from '@renderer/main'
-import { shallowReactive, shallowRef } from 'vue'
+import { markRaw, shallowReactive, shallowRef } from 'vue'
 import EmojiFace from '@renderer/components/EmojiFace.vue'
 import useRuntimeData from '@renderer/state/runtimeData'
 import { ensurePopBox } from '@renderer/function/utils/popBox'
+import useReactableEmojiStore from '@root/src/renderer/src/state/reactableEmoji'
+import { useMenuController } from '@root/src/renderer/src/function/composable/inject/useMenuController'
+import ReactEmojiMenu from '@root/src/renderer/src/components/menu/ReactEmojiMenu.vue'
+import { Emoji } from '@root/src/renderer/src/function/model/emoji'
 
 //#region == 变量声明 ==================================================
 
-const {
-	session,
-	msg,
-	eventData,
-	changeRespondFunc,
-	replyMsgFunc,
-	intoMultiselectFunc,
-} = defineProps<{
-	session?: Session
-	msg: Msg
-	eventData: MenuEventData
-	changeRespondFunc?: (id: string, msg: Msg) => void
-	replyMsgFunc?: (msg: Msg) => void
-	intoMultiselectFunc: (msg: Msg) => void
-}>()
+const { session, msg, eventData, replyMsgFunc, intoMultiselectFunc } =
+	defineProps<{
+		session?: Session
+		msg: Msg
+		eventData: MenuEventData
+		replyMsgFunc?: (msg: Msg) => void
+		intoMultiselectFunc: (msg: Msg) => void
+	}>()
 
 const controller = useMenuController()
 
 const runtimeData = useRuntimeData()
 
 const $t = app.config.globalProperties.$t
-const unfoldResponse = shallowRef<boolean>(false)
 
 const selectCache = shallowRef<string>('')
 const imgUrl = shallowRef<string>('')
+const emojiStore = useReactableEmojiStore()
 
 const menuDisplay = shallowReactive({
 	recall: false,
@@ -212,13 +227,30 @@ function init(): void {
 }
 
 /**
- * 设置表情回应
- * @param id 表情id
- * @param respondedMsg 消息
+ * 贴表情
+ * @param emoji 表情
  */
-function changeRespond(id: string, respondedMsg: Msg) {
-	changeRespondFunc!(id, respondedMsg)
+function reactEmoji(emoji: Emoji) {
+	msg.toggleReactEmoji(emoji)
 	controller?.close()
+}
+
+/**
+ * 更多表情
+ */
+function moreEmoji(event: MouseEvent) {
+	controller?.jump(
+		{
+			x: event.clientX,
+			y: event.clientY,
+		},
+		{
+			comp: markRaw(ReactEmojiMenu),
+			props: {
+				msg: msg,
+			},
+		},
+	)
 }
 
 /**
