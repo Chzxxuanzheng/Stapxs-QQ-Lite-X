@@ -675,6 +675,7 @@ export class OneBotAdapter implements AdapterInterface {
 			time: data.time,
 			message: message,
 			isDelete: this.isDelete(data),
+			emojis: [],
 		}
 	}
 	parseSession(data: ObMessageEvent | ObMsg): SessionData {

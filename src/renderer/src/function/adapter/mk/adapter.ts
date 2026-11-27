@@ -1104,6 +1104,7 @@ export class MilkyAdapter implements AdapterInterface {
 			time: data.time,
 			message: message,
 			isDelete: this.isDelete(data),
+			emojis: [],
 		}
 	}
 	/**

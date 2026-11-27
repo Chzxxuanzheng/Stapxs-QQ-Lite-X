@@ -134,6 +134,14 @@ export class Msg extends Message {
 				data.session.id,
 				data.session.group_id,
 			)
+			// 创建被回复的表情
+			for (const reactEmojiInfo of data.emojis) {
+				const emoji = new Emoji(reactEmojiInfo.emoji)
+				this.emojis.set(emoji.id, {
+					emoji,
+					users: reactEmojiInfo.users,
+				})
+			}
 
 			this.sender = new User(data.sender)
 
@@ -341,6 +349,13 @@ export class Msg extends Message {
 			time: this.time?.time,
 			message: this.message.map((seg) => seg.serializeData()),
 			isDelete: this.isDelete,
+			emojis: this.emojis
+				.values()
+				.map((d) => ({
+					emoji: d.emoji.serialize(),
+					users: d.users,
+				}))
+				.toArray(),
 		}
 	}
 
