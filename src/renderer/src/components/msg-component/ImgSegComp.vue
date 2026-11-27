@@ -224,9 +224,6 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 			<div v-else class="fail-load">
 				<font-awesome-icon :icon="['fas', 'face-frown']" />
 				{{ $t('加载图片失败') }}
-				<a :href="sourceUrl" target="_blank" class="link">
-					{{ $t('预览图片') }}
-				</a>
 			</div>
 		</Transition>
 	</div>
