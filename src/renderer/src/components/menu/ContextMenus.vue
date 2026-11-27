@@ -68,7 +68,7 @@ function customAnimationName(
 				break
 			case 'leave':
 				el.classList.remove(getName('leave-from'))
-				el.classList.remove(getName('leave-to'))
+				el.classList.add(getName('leave-to'))
 				el.classList.add(getName('leave-active'))
 				break
 			case 'after-leave':
