@@ -196,7 +196,7 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 </script>
 
 <template>
-	<div
+	<figure
 		ref="rootRef"
 		:class="['msg-img', pos, type, state, { 'msg-inline': seg.inline }]"
 		:style="boxStyle"
@@ -226,7 +226,7 @@ setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
 				{{ $t('加载图片失败') }}
 			</div>
 		</Transition>
-	</div>
+	</figure>
 </template>
 
 <style scoped>

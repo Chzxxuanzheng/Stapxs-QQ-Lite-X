@@ -287,34 +287,33 @@ h6.msg-heading {
 }
 
 .msg-img {
-    --msg-img-max-height: 35vh;
-    /* 图片原始像素尺寸，组件拿到后会覆盖这两个值 */
-    --img-w: 35vh;
-    --img-h: 35vh;
+    --img-w: 320;
+    --img-h: 320;
+	--max-h: 35vh;
+	--power: 1;
     margin: 5px 0;
-    max-height: var(--msg-img-max-height);
-    max-width: 100%;
+	max-width: 100%;
+	min-width: 20px;
+	max-height: var(--max-h);
+	min-height: 0;
+
+	width: min(
+		calc(var(--img-w) * var(--power) * 1px),
+		calc(var(--max-h) * var(--img-w) / var(--img-h))
+	);
+
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-}
-
-.msg-img.image {
-    width: min(
-        calc(var(--img-w) * 1px),
-        calc(var(--msg-img-max-height) * var(--img-w) / var(--img-h))
-    );
-    aspect-ratio: var(--img-w) / var(--img-h);
+	aspect-ratio: var(--img-w) / var(--img-h);
 }
 
 .msg-img.face {
-	--msg-img-max-height: 17.5vh;
-    width: min(
-        calc(var(--img-w) * 0.5px),
-        calc(var(--msg-img-max-height) * var(--img-w) / var(--img-h))
-    );
-    aspect-ratio: var(--img-w) / var(--img-h);
+	--max-h: 17.5vh;
+	--power: 0.5;
+
+	aspect-ratio: var(--img-w) / var(--img-h);
 }
 
 .right .msg-img {
@@ -330,11 +329,8 @@ h6.msg-heading {
 
 .msg-img > img {
     border-radius: 7px;
-    display: block;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: var(--msg-img-max-height);
+	width: 100%;
+	height: 100%;
     cursor: pointer;
 }
 
@@ -349,11 +345,6 @@ h6.msg-heading {
 .msg-img.alone {
     max-width: calc(100% + 20px);
     margin: -10px;
-}
-
-.msg-img.face,
-.msg-img.face > img {
-    max-height: 17.5vh;
 }
 
 .msg-img.long-image {
