@@ -257,9 +257,18 @@ h6.msg-heading {
 	overflow: hidden;
 }
 
+.msg-table:has(img) {
+	table-layout: fixed;
+	width: 100%;
+}
+
 .msg-table > thead {
 	background-color: #00000017;
 	color: var(--color-font-1)
+}
+
+.special .msg-table > thead {
+	color: var(--color-font-r)
 }
 
 .msg-table > thead > tr > th,
