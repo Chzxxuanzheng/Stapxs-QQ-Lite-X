@@ -62,14 +62,13 @@ async function reloadUrl() {
 	if (url) sourceUrl.value = url
 }
 
-watchEffect(reloadUrl)
+if (resource?.state === 'ok') sourceUrl.value = resource.url
 
-const transitionName = shallowRef('none')
-setTimeout(() => (transitionName.value = 'fade-out-in'), 500)
+watchEffect(reloadUrl)
 </script>
 
 <template>
-	<Transition :name="transitionName" mode="out-in" type="transition">
+	<Transition name="fade-out-in" mode="out-in" type="transition">
 		<font-awesome-icon
 			class="avatar"
 			v-if="!sourceUrl"
