@@ -292,6 +292,7 @@ import { vEsc, vHide, vMove, VMoveOptions } from '@renderer/function/utils/vcmd'
 import { i18n } from '@renderer/main'
 import {
 	computed,
+	nextTick,
 	shallowReactive,
 	shallowRef,
 	toRaw,
@@ -422,26 +423,30 @@ async function editMode(blob: Blob): Promise<Blob> {
 		r = resolve
 	})
 	const originResource = ResourceManager.create(blob)
-	const originUrl = originResource.url
 	currentImg.value = new Img(originResource)
-	currentImgUrl.value = originUrl
+	currentImgUrl.value = originResource.url
 
+	loading.value = true
 	const img = new Image()
-	img.src = originUrl
-	setTimeout(() => {
-		currentImgInfo.value = {
-			width: img.width,
-			height: img.height,
-			dom: img,
-			editMode: true,
-			originBlob: blob,
-			editPromise: r,
-		}
-		mouseMoveInfo.value = undefined
-		loading.value = false
-		resetModify()
-		editImg()
-	}, 0)
+	await new Promise<void>((resolve, reject) => {
+		img.onload = () => resolve()
+		img.onerror = () => reject(new Error('加载图片失败'))
+		img.src = originResource.url
+	})
+
+	currentImgInfo.value = {
+		width: img.naturalWidth,
+		height: img.naturalHeight,
+		dom: img,
+		editMode: true,
+		originBlob: blob,
+		editPromise: r,
+	}
+	mouseMoveInfo.value = undefined
+	loading.value = false
+	resetModify()
+	await nextTick()
+	editImg()
 	return promise
 }
 //#endregion
