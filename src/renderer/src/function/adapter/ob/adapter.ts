@@ -193,7 +193,7 @@ export class OneBotAdapter implements AdapterInterface {
 		}
 		this.segSerializer['button'] = this.buttonSerialize.bind(this)
 		this.segSerializer['image'] = this.imageSerializer.bind(this)
-		this.segSerializer['emoji'] = this.llbotFaceSerializer.bind(this)
+		this.segSerializer['emoji'] = this.emojiSerializer.bind(this)
 		this.segSerializer['at'] = this.atSerializer.bind(this)
 		this.segSerializer['atall'] = this.atallSerializer.bind(this)
 		this.segSerializer['video'] = this.videoSerializer.bind(this)
@@ -1061,7 +1061,7 @@ export class OneBotAdapter implements AdapterInterface {
 			},
 		}
 	}
-	async llbotFaceSerializer(
+	async emojiSerializer(
 		seg: EmojiSeg,
 	): Promise<ObFaceSeg | ObTextSeg | ObImgSeg> {
 		const id = this.getFaceIdFromEmoji(seg.face)

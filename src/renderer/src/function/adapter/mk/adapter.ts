@@ -199,7 +199,7 @@ export class MilkyAdapter implements AdapterInterface {
 			this.segSerializer[seg.type] = this.mdSegSerializer.bind(this)
 		}
 		this.segSerializer['image'] = this.imageSerializer.bind(this)
-		this.segSerializer['face'] = this.faceSerializer.bind(this)
+		this.segSerializer['emoji'] = this.emojiSerializer.bind(this)
 		this.segSerializer['at'] = this.atSerializer.bind(this)
 		this.segSerializer['atall'] = this.atallSerializer.bind(this)
 		this.segSerializer['video'] = this.videoSerializer.bind(this)
@@ -1622,7 +1622,7 @@ export class MilkyAdapter implements AdapterInterface {
 			},
 		}
 	}
-	async faceSerializer(
+	async emojiSerializer(
 		seg: EmojiSeg,
 	): Promise<OSeg.FaceSeg | OSeg.ImageSeg | OSeg.TextSeg> {
 		const id = this.getFaceIdFromEmoji(seg.face)

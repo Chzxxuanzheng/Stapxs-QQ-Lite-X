@@ -757,11 +757,11 @@ export default class LLBTOneBot extends OneBotAdapter {
 			},
 		}
 	}
-	async faceSerializer(
+	async llbotFaceSerializer(
 		seg: EmojiSeg,
 	): Promise<LlbotObFaceSeg | ObFaceSeg | ObTextSeg | ObImgSeg> {
 		const id = this.getFaceIdFromEmoji(seg.face)
-		if (!id) return await super.llbotFaceSerializer(seg)
+		if (!id) return await super.emojiSerializer(seg)
 		let type: number
 		if (id < 222) type = 1
 		else if (id < 100000) type = 2
