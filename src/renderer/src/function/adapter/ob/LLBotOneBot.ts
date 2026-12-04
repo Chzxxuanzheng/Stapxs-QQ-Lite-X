@@ -102,7 +102,7 @@ export default class LLBTOneBot extends OneBotAdapter {
 		this.segParsers['mface'] = this.mfaceParser.bind(this)
 		this.segParsers['file'] = this.fileParser.bind(this)
 
-		this.segSerializer['emoji'] = this.llbotFaceSerializer.bind(this)
+		this.segSerializer['emoji'] = this.llbotEmojiSerializer.bind(this)
 		this.segSerializer['file'] = this.fileSerializer.bind(this)
 
 		this.eventProcessers['message_sent'] = this.messageSentEvent.bind(this)
@@ -757,11 +757,11 @@ export default class LLBTOneBot extends OneBotAdapter {
 			},
 		}
 	}
-	async llbotFaceSerializer(
+	async llbotEmojiSerializer(
 		seg: EmojiSeg,
 	): Promise<LlbotObFaceSeg | ObFaceSeg | ObTextSeg | ObImgSeg> {
 		const id = this.getFaceIdFromEmoji(seg.face)
-		if (!id) return await super.emojiSerializer(seg)
+		if (!id || id > 1000) return await super.emojiSerializer(seg)
 		let type: number
 		if (id < 222) type = 1
 		else if (id < 100000) type = 2

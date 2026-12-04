@@ -1626,7 +1626,7 @@ export class MilkyAdapter implements AdapterInterface {
 		seg: EmojiSeg,
 	): Promise<OSeg.FaceSeg | OSeg.ImageSeg | OSeg.TextSeg> {
 		const id = this.getFaceIdFromEmoji(seg.face)
-		if (id)
+		if (id && id < 1000)
 			return {
 				type: 'face',
 				data: {
@@ -1642,6 +1642,14 @@ export class MilkyAdapter implements AdapterInterface {
 				type: 'text',
 				data: {
 					text: seg.plaintext(),
+				},
+			}
+
+		if (id && face.type === 'image')
+			return {
+				type: 'text',
+				data: {
+					text: String.fromCodePoint(id),
 				},
 			}
 
