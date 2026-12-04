@@ -984,6 +984,7 @@ div.rotate > div > svg {
 .user-name {
 	display: inline-flex;
 	align-items: center;
+	white-space: nowrap;
 }
 
 .user-name > .title {
@@ -996,32 +997,29 @@ div.rotate > div > svg {
     padding: 1px 4px;
     overflow: hidden;
     text-overflow: ellipsis;
-	align-items: center;
+	flex-shrink: 0.1;
 }
 
 .user-name > svg.admin {
     color: var(--color-yellow);
+	flex-shrink: 0;
 }
 
 .user-name > svg.owner {
     color: var(--color-yellow);
+	flex-shrink: 0;
 }
 
 .user-name > svg.bot {
     color: var(--color-blue);
+	flex-shrink: 0;
 }
 
-/* span.user-title.owner {
-    background: var(--color-yellow);
+.user-name > a {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	flex-shrink: 1;
 }
-
-span.user-title.admin {
-    background: var(--color-green);
-}
-
-span.user-title.robot {
-    background: var(--color-blue);
-} */
 
 .loading {
     opacity: 0;
