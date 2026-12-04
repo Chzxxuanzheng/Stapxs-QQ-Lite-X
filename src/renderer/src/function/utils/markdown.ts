@@ -42,7 +42,11 @@ import type {
 import ResourceManager from '@root/src/renderer/src/function/model/resource'
 
 const mdastOptions: Options = {
-	extensions: [gfmTable(), gfmStrikethrough({ singleTilde: false })],
+	extensions: [
+		gfmTable(),
+		gfmStrikethrough({ singleTilde: false }),
+		{ disable: { null: ['setextUnderline'] } },
+	],
 	mdastExtensions: [gfmTableFromMarkdown(), gfmStrikethroughFromMarkdown()],
 }
 
