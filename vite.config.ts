@@ -38,6 +38,7 @@ export function configFactory(outPath: string): UserConfigFnObject {
         if (useLocalLib) {
             const apngList: string[] = []
             const lottieList: string[] = []
+			const emojiList: string[] = []
             for (const info of qfaceInfo) {
                 for (const pathInfo of info.assets) {
                     if (pathInfo.type === 2)
@@ -48,6 +49,10 @@ export function configFactory(outPath: string): UserConfigFnObject {
                         lottieList.push(
                             `src/assets/img/qq-face/public/${pathInfo.path}`,
                         )
+					else if (info.qcid > 1000 && pathInfo.type === 0)
+						emojiList.push(
+							`src/assets/img/qq-face/public/${pathInfo.path}`,
+						)		
                 }
             }
 
@@ -59,6 +64,12 @@ export function configFactory(outPath: string): UserConfigFnObject {
                 })
             }
             for (const src of lottieList) {
+                targets.push({
+                    src: src,
+                    dest: 'img/qface/',
+                })
+            }
+            for (const src of emojiList) {
                 targets.push({
                     src: src,
                     dest: 'img/qface/',

@@ -20,11 +20,15 @@ export default class QFace {
 	/**
 	 * 全部表情id列表
 	 */
-	static readonly allList: Set<number> = new Set<number>()
+	static readonly allList = new Set<number>()
 	/**
 	 * 全部超级表情id列表
 	 */
-	static readonly allSuperList: Set<number> = new Set<number>()
+	static readonly allSuperList = new Set<number>()
+	/**
+	 * 全部有图片的emoji
+	 */
+	static readonly allEmojiPng = new Set<string>()
 	/**
 	 * 超级表情列表
 	 */
@@ -96,7 +100,7 @@ export default class QFace {
 	private readonly suffixId?: number
 	private constructor(
 		public id: number,
-		public type: 'apng' | 'emoji',
+		public type: 'apng' | 'emoji' | 'emoji-png',
 		public hasSuper: boolean,
 		public superSuffix: number[],
 	) {
@@ -114,7 +118,10 @@ export default class QFace {
 			if (value) return new QFace(id, 'apng', value.super, value.suffix)
 			else return undefined
 		} else {
-			return new QFace(id, 'emoji', false, [])
+			const content = String.fromCodePoint(id)
+			if (this.allEmojiPng.has(content))
+				return new QFace(id, 'emoji-png', false, [])
+			else return new QFace(id, 'emoji', false, [])
 		}
 	}
 
@@ -148,7 +155,8 @@ export default class QFace {
 						)
 						if (!Number.isNaN(suffix)) suffixes.push(suffix)
 					}
-				}
+				} else if (Number.isNaN(+item.emojiId) && asset.type === 0)
+					this.allEmojiPng.add(item.emojiId)
 			}
 			if (!hasApng) continue
 
@@ -184,6 +192,8 @@ export default class QFace {
 
 	get value(): string {
 		if (this.type === 'apng') return this.getNormalUrl(this.id)
+		else if (this.type === 'emoji-png')
+			return this.getEmojiPngUrl(String.fromCodePoint(this.id))
 		else return String.fromCodePoint(this.id)
 	}
 
@@ -206,6 +216,13 @@ export default class QFace {
 			return `./img/qface/${name}.json`
 		else
 			return `https://cdn.jsdelivr.net/gh/koishijs/QFace@master/public/assets/qq_emoji/${id}/lottie/${name}.json`
+	}
+
+	private getEmojiPngUrl(content: string): string {
+		if (import.meta.env.VITE_LOCAL_LIB == 'true')
+			return `./img/qface/${content}.png`
+		else
+			return `https://cdn.jsdelivr.net/gh/koishijs/QFace@master/public/assets/qq_emoji/${content}/png/${content}.png`
 	}
 }
 

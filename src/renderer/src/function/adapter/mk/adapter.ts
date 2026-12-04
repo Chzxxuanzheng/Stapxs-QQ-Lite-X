@@ -2329,7 +2329,14 @@ export class MilkyAdapter implements AdapterInterface {
 				id: ':unknown:',
 				name: '未知表情',
 			}
-		if (emoji?.type === 'apng')
+		if (emoji.type === 'apng')
+			return {
+				type: 'image',
+				id: `:qq-${id}:`,
+				name: emoji.description,
+				content: ResourceManager.createData(emoji.value),
+			}
+		else if (emoji.type === 'emoji-png')
 			return {
 				type: 'image',
 				id: `:qq-${id}:`,
