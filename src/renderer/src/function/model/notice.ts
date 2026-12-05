@@ -243,12 +243,12 @@ export class JoinNotice extends ReceivedNotice {
 
 		this.user = new User(this.user_info)
 
-		if (data.operator) {
+		if (data.operator && data.operator.id !== data.user.id) {
 			this.operator_info = data.operator
 			this.operator = this.getUser(this.operator_info)
 			this.users.push(this.operator)
 		}
-		if (data.inviter) {
+		if (data.inviter && data.inviter.id !== data.user.id) {
 			this.inviter_info = data.inviter
 			this.inviter = this.getUser(this.inviter_info)
 			this.users.push(this.inviter)
@@ -283,17 +283,20 @@ export class LeaveNotice extends ReceivedNotice {
 	override readonly type = 'leave'
 	declare session: GroupSession
 	user: User
-	operator: User
+	operator?: User
 	constructor(data: LeaveEventData) {
 		super(data)
 		this.user = this.getUser(data.user)
-		this.operator = this.getUser(data.operator)
-		this.users.push(this.user, this.operator)
+		this.users.push(this.user)
+		if (data.operator && data.operator.id !== data.user.id) {
+			this.operator = this.getUser(data.operator)
+			this.users.push(this.operator)
+		}
 	}
 
 	override get fromMe(): boolean {
 		const runtimeData = useRuntimeData()
-		return this.operator.user_id === runtimeData.loginInfo?.uin
+		return this.operator?.user_id === runtimeData.loginInfo?.uin
 	}
 
 	override get toMe(): boolean {
@@ -302,13 +305,9 @@ export class LeaveNotice extends ReceivedNotice {
 		return this.user.user_id === runtimeData.loginInfo?.uin
 	}
 
-	get kick(): boolean {
-		return this.operator !== this.user
-	}
-
 	override get preMsg(): string {
 		const { $t } = app.config.globalProperties
-		if (this.kick)
+		if (this.operator)
 			return (
 				this.operator.name + $t('将') + this.user.name + $t('移出群聊')
 			)

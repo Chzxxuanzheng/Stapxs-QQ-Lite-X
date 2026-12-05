@@ -78,7 +78,7 @@
 		</div>
 		<!-- 退群通知 -->
 		<div v-else-if="notice instanceof LeaveNotice">
-			<template v-if="notice.kick">
+			<template v-if="notice.operator">
 				<NoticeUser :user="notice.operator" />
 				<span>{{ $t('将') }}</span>
 				<NoticeUser :user="notice.user" />
