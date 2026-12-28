@@ -190,6 +190,13 @@ export const GroupFolderEntitySchema = z.object({
 })
 export type GroupFolderEntity = z.infer<typeof GroupFolderEntitySchema>
 
+/** 自定义表情实体 */
+export const CustomFaceEntitySchema = z.object({
+	url: z.string(),
+	summary: z.string(),
+})
+export type CustomFaceEntity = z.infer<typeof CustomFaceEntitySchema>
+
 /** 好友请求实体 */
 export const FriendRequestSchema = z.object({
 	time: z.number().int(),
@@ -1492,6 +1499,18 @@ export type GetCustomFaceUrlListOutput = z.output<
 	typeof GetCustomFaceUrlListOutputSchema
 >
 
+/** v1.4 新增 API */
+export const GetCustomFaceListInputSchema = MilkyEmptySchema
+export const GetCustomFaceListOutputSchema = z.object({
+	faces: z.array(CustomFaceEntitySchema),
+})
+export type GetCustomFaceListInput = z.input<
+	typeof GetCustomFaceListInputSchema
+>
+export type GetCustomFaceListOutput = z.output<
+	typeof GetCustomFaceListOutputSchema
+>
+
 export const GetCookiesInputSchema = z.object({
 	domain: z.string(),
 })
@@ -2168,6 +2187,10 @@ export interface MilkyApiDefinitions {
 		input: GetCustomFaceUrlListInput
 		output: GetCustomFaceUrlListOutput
 	}
+	GetCustomFaceList: {
+		input: GetCustomFaceListInput
+		output: GetCustomFaceListOutput
+	}
 	GetCookies: { input: GetCookiesInput; output: GetCookiesOutput }
 	GetCsrfToken: { input: GetCsrfTokenInput; output: GetCsrfTokenOutput }
 	SendPrivateMessage: {
@@ -2426,6 +2449,10 @@ export const MilkyApiSchemas = {
 	GetCustomFaceUrlList: {
 		input: GetCustomFaceUrlListInputSchema,
 		output: GetCustomFaceUrlListOutputSchema,
+	},
+	GetCustomFaceList: {
+		input: GetCustomFaceListInputSchema,
+		output: GetCustomFaceListOutputSchema,
 	},
 	GetCookies: {
 		input: GetCookiesInputSchema,

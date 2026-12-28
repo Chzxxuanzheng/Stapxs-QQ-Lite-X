@@ -158,7 +158,7 @@ function api(_: any, propertyKey: string, descriptor: PropertyDescriptor) {
 
 export class MilkyAdapter implements AdapterInterface {
 	readonly name = 'Milky' as AdapterName
-	readonly version = '0.0.2'
+	readonly version = '0.0.3'
 	readonly protocol = 'mk'
 	readonly sendMsgTextType = 'text'
 	/**
@@ -296,6 +296,10 @@ export class MilkyAdapter implements AdapterInterface {
 			this.setNickname = undefined as any
 			this.setSign = undefined as any
 			this.segParsers['face'] = this.v1FaceParser.bind(this)
+		}
+
+		if (versionCompare(version, '1.4') === -1) {
+			this.getSticker = this.getStickerV1_1
 		}
 
 		return re
@@ -556,6 +560,25 @@ export class MilkyAdapter implements AdapterInterface {
 	 */
 	@api
 	async getSticker(): Promise<Map<string, StickerData[]> | undefined> {
+		const data = await this.callApi('GetCustomFaceList', {})
+
+		return new Map([
+			[
+				'收藏的表情',
+				data.faces.map((i) => ({
+					id: i.url,
+					resource: ResourceManager.createData(i.url),
+					name: i.summary,
+				})),
+			],
+		])
+	}
+	/**
+	 * 获取表情包
+	 * @param userId
+	 */
+	@api
+	async getStickerV1_1(): Promise<Map<string, StickerData[]> | undefined> {
 		const data = await this.callApi('GetCustomFaceUrlList', {})
 
 		return new Map([
