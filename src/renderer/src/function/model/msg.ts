@@ -330,7 +330,7 @@ export class Msg extends Message {
 				return
 			}
 		}
-		this.emojis.set(id, emojiData)
+		this.emojis.set(id, { ...emojiData })
 	}
 
 	serializeData(): MsgData {
