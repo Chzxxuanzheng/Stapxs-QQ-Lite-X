@@ -190,6 +190,24 @@ export const GroupFolderEntitySchema = z.object({
 })
 export type GroupFolderEntity = z.infer<typeof GroupFolderEntitySchema>
 
+/** 群消息表情回应  */
+export const GroupMessageReactionSchema = z.object({
+	face_id: z.string(),
+	reaction_type: z.enum(['face', 'emoji']),
+	count: z.number().int(),
+	is_self_reacted: z.boolean(),
+})
+export type GroupMessageReaction = z.infer<typeof GroupMessageReactionSchema>
+
+/** 群消息表情回应用户  */
+export const GroupMessageReactionUserSchema = z.object({
+	user_id: z.number().int(),
+	nickname: z.string(),
+})
+export type GroupMessageReactionUser = z.infer<
+	typeof GroupMessageReactionUserSchema
+>
+
 /** 自定义表情实体 */
 export const CustomFaceEntitySchema = z.object({
 	url: z.string(),
@@ -771,6 +789,7 @@ export const IncomingGroupMessageSchema = z.object({
 	segments: z.array(IncomingSegmentSchema),
 	group: GroupEntitySchema,
 	group_member: GroupMemberEntitySchema,
+	reactions: z.array(GroupMessageReactionSchema).optional(),
 })
 export type IncomingGroupMessage = z.infer<typeof IncomingGroupMessageSchema>
 
@@ -1895,6 +1914,22 @@ export const QuitGroupOutputSchema = MilkyEmptySchema
 export type QuitGroupInput = z.input<typeof QuitGroupInputSchema>
 export type QuitGroupOutput = z.output<typeof QuitGroupOutputSchema>
 
+export const GetGroupMessageReactionUsersInputSchema = z.object({
+	group_id: z.number().int(),
+	message_seq: z.number().int(),
+	face_id: z.string(),
+	reaction_type: z.enum(['face', 'emoji']),
+})
+export const GetGroupMessageReactionUsersOutputSchema = z.object({
+	users: z.array(GroupMessageReactionUserSchema),
+})
+export type GetGroupMessageReactionUsersInput = z.input<
+	typeof GetGroupMessageReactionUsersInputSchema
+>
+export type GetGroupMessageReactionUsersOutput = z.output<
+	typeof GetGroupMessageReactionUsersOutputSchema
+>
+
 export const SendGroupMessageReactionInputSchema = z.object({
 	group_id: z.number().int(),
 	message_seq: z.number().int(),
@@ -2294,6 +2329,10 @@ export interface MilkyApiDefinitions {
 		output: SetGroupEssenceMessageOutput
 	}
 	QuitGroup: { input: QuitGroupInput; output: QuitGroupOutput }
+	GetGroupMessageReactionUsers: {
+		input: GetGroupMessageReactionUsersInput
+		output: GetGroupMessageReactionUsersOutput
+	}
 	SendGroupMessageReaction: {
 		input: SendGroupMessageReactionInput
 		output: SendGroupMessageReactionOutput
@@ -2575,6 +2614,10 @@ export const MilkyApiSchemas = {
 		output: SetGroupEssenceMessageOutputSchema,
 	},
 	QuitGroup: { input: QuitGroupInputSchema, output: QuitGroupOutputSchema },
+	GetGroupMessageReactionUsers: {
+		input: GetGroupMessageReactionUsersInputSchema,
+		output: GetGroupMessageReactionUsersOutputSchema,
+	},
 	SendGroupMessageReaction: {
 		input: SendGroupMessageReactionInputSchema,
 		output: SendGroupMessageReactionOutputSchema,

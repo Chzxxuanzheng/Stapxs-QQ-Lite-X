@@ -52,6 +52,7 @@ import {
 	StickerData,
 	FullGroupData,
 	EmojiData,
+	MsgReactionInfo,
 } from '@renderer/function/adapter/interface'
 
 import { handleEvent } from '@renderer/function/event'
@@ -93,10 +94,12 @@ import type {
 	GroupMemberDecreaseEventData,
 	GroupMemberEntity,
 	GroupMemberIncreaseEventData,
+	GroupMessageReaction,
 	GroupMessageReactionEventData,
 	GroupMuteEventData,
 	GroupNudgeEventData,
 	IncomingForwardedMessage,
+	IncomingGroupMessage,
 	IncomingMessage,
 	IncomingSegment,
 	MessageRecallEventData,
@@ -1102,6 +1105,7 @@ export class MilkyAdapter implements AdapterInterface {
 
 		// 组装发送者信息
 		let sender: UserData
+		let emojis: MsgReactionInfo[] = []
 		switch (data.message_scene) {
 			case 'friend':
 				sender =
@@ -1114,6 +1118,7 @@ export class MilkyAdapter implements AdapterInterface {
 					data.group_member,
 					data.group.group_id,
 				)
+				emojis = await this.createMsgReactions(data)
 				break
 			case 'temp':
 				sender = this.buildUnknownUser(data.sender_id)
@@ -1127,7 +1132,7 @@ export class MilkyAdapter implements AdapterInterface {
 			time: data.time,
 			message: message,
 			isDelete: this.isDelete(data),
-			emojis: [],
+			emojis,
 		}
 	}
 	/**
@@ -2179,6 +2184,26 @@ export class MilkyAdapter implements AdapterInterface {
 		).member
 	}
 
+	/**
+	 * 获取私聊文件下载链接
+	 * @param groupId 群号
+	 * @param memberId 成员ID
+	 */
+	@api
+	async getGroupMessageReactionUsers(
+		msg: IncomingGroupMessage,
+		reaction: GroupMessageReaction,
+	): Promise<number[]> {
+		return (
+			await this.callApi('GetGroupMessageReactionUsers', {
+				group_id: msg.group.group_id,
+				message_seq: msg.message_seq,
+				face_id: reaction.face_id,
+				reaction_type: reaction.reaction_type,
+			})
+		).users.map((u) => u.user_id)
+	}
+
 	protected getScene(
 		type: 'user' | 'group' | 'temp',
 	): 'friend' | 'group' | 'temp' {
@@ -2386,6 +2411,26 @@ export class MilkyAdapter implements AdapterInterface {
 		const stringId = emoji.id.replace(':qq-', '').replace(':', '')
 		if (Number.isInteger(+stringId)) return +stringId
 		return false
+	}
+	protected async createMsgReactions(
+		msg: IncomingGroupMessage,
+	): Promise<MsgReactionInfo[]> {
+		if (!msg.reactions?.length) return []
+
+		const out: MsgReactionInfo[] = []
+
+		await Promise.all(
+			msg.reactions.map(async (r) => {
+				const users = await this.getGroupMessageReactionUsers(msg, r)
+				if (!users) return
+				out.push({
+					emoji: this.createEmojiDataFromId(+r.face_id),
+					users: users.map(String),
+				})
+			}),
+		)
+
+		return out
 	}
 	//#endregion
 }

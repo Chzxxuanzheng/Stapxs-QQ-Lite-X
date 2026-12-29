@@ -622,7 +622,7 @@ export interface MsgData {
 	time?: number // 发送时间戳
 	message: SegData[] // 消息内容段
 	isDelete: boolean // 是否是已删除消息
-	emojis: { emoji: EmojiData; users: string[] }[] // 贴表情信息
+	emojis: MsgReactionInfo[] // 贴表情信息
 }
 
 /**
@@ -843,4 +843,9 @@ export interface ImageEmojiData {
 	content?: Resource // 内容
 }
 export type EmojiData = TextEmojiData | ImageEmojiData
+
+export interface MsgReactionInfo {
+	emoji: EmojiData
+	users: string[]
+}
 //#endregion
